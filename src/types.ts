@@ -20,6 +20,33 @@ export interface Role {
   updated_at: string
 }
 
+export interface OrganizationUnit {
+  id: number
+  parent_id: number
+  name: string
+  code: string
+  description: string
+  sort_order: number
+  disabled: boolean
+  system: boolean
+  children: OrganizationUnit[]
+  user_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface UserRoleScope {
+  id: number
+  user_id: number
+  role: Role
+  role_id: number
+  organization_unit: OrganizationUnit
+  organization_unit_id: number
+  include_descendants: boolean
+  created_at: string
+  updated_at: string
+}
+
 export interface User {
   id: number
   username: string
@@ -33,6 +60,9 @@ export interface User {
   theme_preset: string
   theme_mode: string
   theme_config: string
+  organization_unit_id: number
+  organization_unit?: OrganizationUnit
+  role_scopes: UserRoleScope[]
   roles: Role[]
   created_at: string
   updated_at: string
@@ -143,6 +173,19 @@ export interface PageParams {
 export interface ListUsersReply {
   users: User[]
   total: number
+}
+
+export interface ListOrganizationsReply {
+  organizations: OrganizationUnit[]
+  total: number
+}
+
+export interface ListOrganizationTreeReply {
+  organizations: OrganizationUnit[]
+}
+
+export interface ListUserRoleScopesReply {
+  role_scopes: UserRoleScope[]
 }
 
 export interface ListRolesReply {

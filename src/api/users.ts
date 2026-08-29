@@ -1,16 +1,16 @@
 import client from './client'
-import type { User, ListUsersReply, PageParams } from '../types'
+import type { User, ListUsersReply, ListUserRoleScopesReply, PageParams } from '../types'
 
 export const usersApi = {
-  list: (params?: PageParams & { search?: string }) =>
+  list: (params?: PageParams & { search?: string; organization_unit_id?: number; include_descendants?: boolean }) =>
     client.get<ListUsersReply>('/v1/users', { params }).then((r) => r.data),
 
   get: (id: number) => client.get<User>(`/v1/users/${id}`).then((r) => r.data),
 
-  create: (data: { username: string; password: string; display_name?: string; disabled?: boolean; role_ids?: number[] }) =>
+  create: (data: { username: string; password: string; display_name?: string; disabled?: boolean; role_ids?: number[]; organization_unit_id?: number }) =>
     client.post<User>('/v1/users', data).then((r) => r.data),
 
-  update: (id: number, data: { display_name?: string; disabled?: boolean; role_ids?: number[] }, detail?: string) =>
+  update: (id: number, data: { display_name?: string; disabled?: boolean; role_ids?: number[]; organization_unit_id?: number }, detail?: string) =>
     client.patch<User>(`/v1/users/${id}`, detail ? { ...data, detail } : data).then((r) => r.data),
 
   resetPassword: (user_id: number) =>
@@ -23,4 +23,13 @@ export const usersApi = {
 
   assignRoles: (user_id: number, role_ids: number[]) =>
     client.put<User>(`/v1/users/${user_id}/roles`, { role_ids }).then((r) => r.data),
+
+  assignOrganization: (user_id: number, organization_unit_id: number) =>
+    client.put<User>(`/v1/users/${user_id}/organization`, { organization_unit_id }).then((r) => r.data),
+
+  listRoleScopes: (user_id: number) =>
+    client.get<ListUserRoleScopesReply>(`/v1/users/${user_id}/role-scopes`).then((r) => r.data),
+
+  setRoleScopes: (user_id: number, role_scopes: Array<{ role_id: number; organization_unit_id: number; include_descendants: boolean }>) =>
+    client.put<ListUserRoleScopesReply>(`/v1/users/${user_id}/role-scopes`, { role_scopes }).then((r) => r.data),
 }

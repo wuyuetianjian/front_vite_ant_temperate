@@ -100,6 +100,7 @@ export default function AdminLayout() {
     if (p.startsWith('/admin/audit-logs')) return 'audit-logs'
     if (p.startsWith('/admin/settings')) return 'settings'
     if (p.startsWith('/admin/service-accounts')) return 'service-accounts'
+    if (p.startsWith('/admin/organizations')) return 'organizations'
     if (p.startsWith('/admin/profile')) return 'profile'
     return 'dashboard'
   })()
@@ -115,6 +116,11 @@ export default function AdminLayout() {
       key: 'service-accounts',
       icon: <RobotOutlined />,
       label: <Link to="/admin/service-accounts">{t('nav.serviceAccounts')}</Link>,
+    },
+    hasPermission(`${SVC}/ListOrganizationUnits`) && {
+      key: 'organizations',
+      icon: <ApartmentOutlined />,
+      label: <Link to="/admin/organizations">{t('nav.organizations')}</Link>,
     },
     hasPermission(`${SVC}/ListRoles`) && {
       key: 'roles',

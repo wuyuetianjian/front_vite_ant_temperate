@@ -16,6 +16,7 @@ import SessionsPage from './pages/admin/SessionsPage'
 import AuditLogsPage from './pages/admin/AuditLogsPage'
 import SettingsPage from './pages/admin/SettingsPage'
 import ServiceAccountsPage from './pages/admin/ServiceAccountsPage'
+import OrganizationsPage from './pages/admin/OrganizationsPage'
 
 const SVC = '/temperate.v1.TemperateService'
 
@@ -93,6 +94,14 @@ export const router = createBrowserRouter([
         element: (
           <PermissionRoute operation={`${SVC}/ListServiceAccounts`}>
             <ServiceAccountsPage />
+          </PermissionRoute>
+        ),
+      },
+      {
+        path: 'organizations',
+        element: (
+          <PermissionRoute operation={`${SVC}/ListOrganizationUnits`}>
+            <OrganizationsPage />
           </PermissionRoute>
         ),
       },
