@@ -31,6 +31,8 @@ export interface OrganizationUnit {
   system: boolean
   children: OrganizationUnit[]
   user_count: number
+  leader_user_id: number
+  leader_user?: User
   created_at: string
   updated_at: string
 }
@@ -62,6 +64,10 @@ export interface User {
   theme_config: string
   organization_unit_id: number
   organization_unit?: OrganizationUnit
+  manager_user_id: number
+  manager_user?: User
+  effective_leader_user_id: number
+  effective_leader_user?: User
   role_scopes: UserRoleScope[]
   roles: Role[]
   created_at: string

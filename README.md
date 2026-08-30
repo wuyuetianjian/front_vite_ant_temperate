@@ -52,11 +52,14 @@ Fields exposed by `src/config.ts`:
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `apiBaseUrl` | `string` | `''` | Axios base URL; leave empty to let Nginx proxy handle routing |
+| `apiBaseUrl` | `string` | `''` | Backend API base URL; set this to the backend public origin when the frontend does not proxy `/v1` |
 | `appName` | `string` | `'Temperate'` | Application name shown in the UI |
 | `defaultPageSize` | `number` | `20` | Default page size for list views (code constant) |
 
-> **Recommendation:** Keep `apiBaseUrl` empty in production and let Nginx proxy `/v1` to the backend to avoid CORS issues.
+When frontend and backend use different domains, set `apiBaseUrl` to the
+backend origin, for example `https://api.example.com`. The backend must allow
+the frontend origin in `server.http.allowed_origins` and use the same backend
+origin as `server.http.public_url` for SSO callbacks.
 
 ---
 
@@ -65,7 +68,7 @@ Fields exposed by `src/config.ts`:
 | Page | Path | Permission Required |
 |------|------|---------------------|
 | Dashboard | `/admin` | (any authenticated user) |
-| Users | `/admin/users` | `ListUsers` |
+| Users and Organizations | `/admin/users` | `ListUsers` |
 | Roles | `/admin/roles` | `ListRoles` |
 | Permissions | `/admin/permissions` | `ListPermissions` |
 | SSO Providers | `/admin/sso` | `ListSSOProviders` |
@@ -112,13 +115,36 @@ uses the values currently entered in the form plus the supplied test account; th
 provider is saved only after a successful test. Administrators can also choose to
 save without testing.
 
+The Users page manages the organization tree and user membership together. The
+left pane shows only the organization tree, with each node displaying only the
+organization name and using the same row style as the sidebar navigation;
+organization create-child, edit, and delete actions are available from each
+node's right-click menu. Selecting an
+organization filters the user table on the right; admins can switch between
+direct members and members including child organizations. User rows can be
+dragged directly onto an organization node to move the user into that
+organization. The selected organization summary shows its root-to-current
+hierarchy path as a `/`-separated breadcrumb, for example `cal / test1 / 111`. Organization selectors use tree-shaped
+options and display organization names instead of raw ids. Local, LDAP, OIDC,
+and SAML users all appear as organization members. Users without an explicit
+organization are assigned to the protected root organization by the backend.
+Users can manually expand and collapse organization levels from the tree
+controls.
+If the tree endpoint temporarily returns only the root, the page rebuilds the
+hierarchy from the organization list so child organizations stay visible.
+Organization editing includes a department leader selector, user editing
+includes an optional direct manager selector, and the user table shows the
+effective leader resolved by the backend.
+
 The Users page shows each user's auth source as `SSO name (PROTOCOL)`, for
 example `Keycloak (OIDC)`, `Corporate LDAP (LDAP)`, or `Local (LOCAL)`. Admins
 can delete one auth source from a multi-source user directly from the source tag;
 the backend rejects deleting the user's last remaining source. Admins can reset
 local users' passwords; the server generates a random password and the frontend
 displays it once in a copyable dialog. LDAP users' passwords are managed by LDAP
-and are not reset from this page.
+and are not reset from this page. User creation and editing include organization
+selection plus organization-scoped role grants. Organizations with users in
+themselves or any child organization cannot be deleted.
 
 The Online Sessions page shows each session's login source with the same
 `SSO name (PROTOCOL)` format. Existing sessions created before this field was
@@ -183,7 +209,7 @@ services:
     environment:
       BACKEND_URL: http://backend:8000
       APP_NAME: Temperate
-      # API_BASE_URL: ""   # leave empty to use Nginx proxy (recommended)
+      API_BASE_URL: https://api.example.com
     depends_on:
       - backend
 
@@ -205,14 +231,14 @@ All configuration is injected via environment variables — no image rebuild nee
 |----------|----------|---------|-------------|
 | `BACKEND_URL` | Yes | `http://backend:8000` | Backend service URL; used by Nginx to proxy `/v1` and `/health` |
 | `APP_NAME` | No | `Temperate` | Application name displayed in the UI |
-| `API_BASE_URL` | No | `''` (empty) | Axios `baseURL`; leave empty to route through Nginx proxy |
+| `API_BASE_URL` | No | `''` (empty) | Axios `baseURL`; set to the backend public origin when the frontend does not proxy `/v1` |
 
 ### Local dev environment variables (`.env`)
 
 | Variable | Description |
 |----------|-------------|
 | `BACKEND_URL` | Backend address for the Vite dev proxy |
-| `VITE_API_BASE_URL` | API base URL when not using the Vite proxy (optional) |
+| `VITE_API_BASE_URL` | Backend API base URL when not using the Vite proxy (optional) |
 | `VITE_APP_NAME` | App name override for local development (optional) |
 
 ### Related files

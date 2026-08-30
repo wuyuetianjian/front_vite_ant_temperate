@@ -203,7 +203,9 @@ function parseDetail(raw: string): ParsedDetail {
       const detail = normalizeStructuredDetail(obj)
       if (detail) return { kind: 'structured', detail }
     }
-  } catch {}
+  } catch {
+    // Keep legacy plain-text audit details readable.
+  }
   return { kind: 'text', content: raw }
 }
 

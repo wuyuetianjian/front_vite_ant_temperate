@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Avatar, Button, Dropdown } from 'antd'
 import { UserOutlined, LoginOutlined, DashboardOutlined, KeyOutlined, LogoutOutlined } from '@ant-design/icons'
@@ -87,8 +87,10 @@ function BarChart({ data, labels, color }: { data: number[]; labels: string[]; c
 function DonutChart({ data }: { data: typeof regionData }) {
   const total = data.reduce((s, d) => s + d.value, 0)
   const cx = 70, cy = 70, R = 58, r = 38
-  let angle = -Math.PI / 2
-  const slices = data.map((d) => {
+  const slices = data.map((d, index) => {
+    const angle = -Math.PI / 2 + data
+      .slice(0, index)
+      .reduce((sum, item) => sum + (item.value / total) * Math.PI * 2, 0)
     const a = (d.value / total) * Math.PI * 2
     const x1 = cx + R * Math.cos(angle), y1 = cy + R * Math.sin(angle)
     const x2 = cx + R * Math.cos(angle + a), y2 = cy + R * Math.sin(angle + a)
@@ -96,7 +98,6 @@ function DonutChart({ data }: { data: typeof regionData }) {
     const xi2 = cx + r * Math.cos(angle + a), yi2 = cy + r * Math.sin(angle + a)
     const lg = a > Math.PI ? 1 : 0
     const path = `M${xi1},${yi1} L${x1},${y1} A${R},${R} 0 ${lg} 1 ${x2},${y2} L${xi2},${yi2} A${r},${r} 0 ${lg} 0 ${xi1},${yi1} Z`
-    angle += a
     return { path, color: d.color }
   })
   return (
@@ -181,15 +182,15 @@ export default function BiDashboardPage() {
   const navigate = useNavigate()
   const [now, setNow] = useState(new Date())
   const [tick, setTick] = useState(0)
-  const lineDataRef = useRef(baseUv.slice())
+  const [lineData, setLineData] = useState(() => baseUv.slice())
 
   useEffect(() => {
     const id = setInterval(() => {
       setNow(new Date())
       setTick((t) => t + 1)
-      lineDataRef.current = lineDataRef.current.map((v) =>
-        Math.max(50, Math.min(800, v + Math.round((Math.random() - 0.48) * 30)))
-      )
+      setLineData((values) => values.map((v) =>
+        Math.max(50, Math.min(800, v + Math.round((Math.random() - 0.48) * 30))),
+      ))
     }, 2000)
     return () => clearInterval(id)
   }, [])
@@ -335,7 +336,7 @@ export default function BiDashboardPage() {
 
         {/* Row 2 col 1: UV trend */}
         <GlassCard title="访问趋势 (UV/PV)" style={{ gridColumn: 1, gridRow: 2 }}>
-          <LineChart data={lineDataRef.current} color="#00d4ff" id="uv" />
+          <LineChart data={lineData} color="#00d4ff" id="uv" />
           <LineChart data={basePv} color="#3b82f6" id="pv" h={60} />
           <div style={{ display: 'flex', gap: 16, justifyContent: 'center' }}>
             {[{ c: '#00d4ff', l: 'UV' }, { c: '#3b82f6', l: 'PV' }].map(x => (

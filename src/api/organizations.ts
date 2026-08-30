@@ -22,6 +22,7 @@ export const organizationsApi = {
     description?: string
     sort_order?: number
     disabled?: boolean
+    leader_user_id?: number
   }) => client.post<OrganizationUnit>('/v1/organizations', data).then((r) => r.data),
 
   update: (id: number, data: {
@@ -31,6 +32,7 @@ export const organizationsApi = {
     description?: string
     sort_order?: number
     disabled?: boolean
+    leader_user_id?: number
   }) => client.patch<OrganizationUnit>(`/v1/organizations/${id}`, data).then((r) => r.data),
 
   delete: (id: number) => client.delete(`/v1/organizations/${id}`),

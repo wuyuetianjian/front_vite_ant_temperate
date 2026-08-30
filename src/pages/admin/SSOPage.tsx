@@ -11,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { ssoApi } from '../../api/sso'
 import { apiError } from '../../api/client'
+import { apiOrigin } from '../../config'
 import { useAuthSettingsStore } from '../../store/authSettings'
 import type { SSOProvider } from '../../types'
 
@@ -404,7 +405,7 @@ export default function SSOPage() {
         type="info"
         showIcon
         message={t('sso.callbackHint')}
-        description={`${window.location.origin}/v1/sso/callback/{id}`}
+        description={`${apiOrigin()}/v1/sso/callback/{id}`}
         style={{ marginBottom: 16, borderRadius: 8 }}
       />
 

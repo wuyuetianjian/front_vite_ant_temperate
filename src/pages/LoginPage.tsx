@@ -9,20 +9,17 @@ import { apiError } from '../api/client'
 import { useAuthStore } from '../store/auth'
 import { isCustomIcon, useSystemSettingsStore } from '../store/systemSettings'
 import { useAuthSettingsStore } from '../store/authSettings'
-import config from '../config'
+import { apiUrl } from '../config'
 import type { SSOProviderBrief } from '../types'
 import '../App.css'
 
 const { Text, Title } = Typography
 
 function ssoLoginUrl(providerId: number) {
-  const base = config.apiBaseUrl.replace(/\/$/, '')
   const params = new URLSearchParams({
     redirect_uri: window.location.origin + '/admin',
-    callback_origin: window.location.origin,
   })
-  const path = `/v1/sso/login/${providerId}?${params.toString()}`
-  return base ? `${base}${path}` : path
+  return apiUrl(`/v1/sso/login/${providerId}?${params.toString()}`)
 }
 
 function BrandMark() {

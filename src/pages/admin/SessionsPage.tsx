@@ -47,7 +47,9 @@ export default function SessionsPage() {
 
   // auto-refresh every 30s
   const loadRef = useRef(load)
-  loadRef.current = load
+  useEffect(() => {
+    loadRef.current = load
+  }, [load])
   useEffect(() => {
     const id = setInterval(() => loadRef.current(), REFRESH_INTERVAL)
     return () => clearInterval(id)

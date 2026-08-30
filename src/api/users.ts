@@ -7,10 +7,10 @@ export const usersApi = {
 
   get: (id: number) => client.get<User>(`/v1/users/${id}`).then((r) => r.data),
 
-  create: (data: { username: string; password: string; display_name?: string; disabled?: boolean; role_ids?: number[]; organization_unit_id?: number }) =>
+  create: (data: { username: string; password: string; display_name?: string; disabled?: boolean; role_ids?: number[]; organization_unit_id?: number; manager_user_id?: number }) =>
     client.post<User>('/v1/users', data).then((r) => r.data),
 
-  update: (id: number, data: { display_name?: string; disabled?: boolean; role_ids?: number[]; organization_unit_id?: number }, detail?: string) =>
+  update: (id: number, data: { display_name?: string; disabled?: boolean; role_ids?: number[]; organization_unit_id?: number; manager_user_id?: number }, detail?: string) =>
     client.patch<User>(`/v1/users/${id}`, detail ? { ...data, detail } : data).then((r) => r.data),
 
   resetPassword: (user_id: number) =>

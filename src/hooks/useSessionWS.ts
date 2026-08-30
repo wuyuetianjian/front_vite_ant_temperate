@@ -22,9 +22,12 @@ function buildWSUrl(token: string): string {
 
 export function useSessionWS({ token, onKicked, onExpired }: Options) {
   const onKickedRef = useRef(onKicked)
-  onKickedRef.current = onKicked
   const onExpiredRef = useRef(onExpired)
-  onExpiredRef.current = onExpired
+
+  useEffect(() => {
+    onKickedRef.current = onKicked
+    onExpiredRef.current = onExpired
+  }, [onKicked, onExpired])
 
   // WebSocket: real-time kicked/expired notification from backend
   useEffect(() => {

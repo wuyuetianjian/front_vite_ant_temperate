@@ -52,11 +52,13 @@ BACKEND_URL=http://localhost:8000
 
 | 字段 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `apiBaseUrl` | `string` | `''` | API 基础地址，留空则走 Nginx 反向代理 |
+| `apiBaseUrl` | `string` | `''` | 后端 API 基础地址；前端不代理 `/v1` 时设置为后端公开 origin |
 | `appName` | `string` | `'Temperate'` | 应用名称 |
 | `defaultPageSize` | `number` | `20` | 列表分页大小（仅代码常量） |
 
-> **推荐**：生产环境 `apiBaseUrl` 保持空字符串，让 Nginx 代理 `/v1` 到后端，避免跨域。
+当前后端使用不同域名时，把 `apiBaseUrl` 设置为后端 origin，例如
+`https://api.example.com`。后端需要在 `server.http.allowed_origins` 中放行前端
+origin，并把 `server.http.public_url` 设置为同一个后端公开 origin，供 SSO 回调使用。
 
 ---
 
@@ -65,7 +67,7 @@ BACKEND_URL=http://localhost:8000
 | 页面 | 路径 | 所需权限 |
 |------|------|----------|
 | 仪表盘 | `/admin` | （任意已登录用户） |
-| 用户管理 | `/admin/users` | `ListUsers` |
+| 用户与组织管理 | `/admin/users` | `ListUsers` |
 | 角色管理 | `/admin/roles` | `ListRoles` |
 | 权限管理 | `/admin/permissions` | `ListPermissions` |
 | SSO 认证 | `/admin/sso` | `ListSSOProviders` |
@@ -103,11 +105,22 @@ BACKEND_URL=http://localhost:8000
 SSO provider 页面支持在保存 LDAP 配置前进行账号测试。测试会使用当前表单中输入
 的配置和测试账号密码；测试通过后才能保存。管理员也可以选择“不测试直接保存”。
 
+用户管理页同时管理组织树和用户归属。左侧只显示组织树，每个节点只展示组织名称，
+并使用与侧边导航一致的行样式；组织节点的新建子组织、编辑和删除都通过右键菜单完成。选中组织后，右侧用户表按该组织筛选，并可切换
+“仅本级 / 含下级”。用户表行可直接拖到组织节点上，以把用户移动到对应组织。
+选中组织摘要会以 `/` 分隔的面包屑显示从根组织到当前组织的层级，例如 `cal / test1 / 111`。组织选择控件使用树形选项，
+并显示组织名称而不是原始 ID。本地、LDAP、OIDC 和 SAML 用户都会作为组织成员展示；
+未显式指定组织的用户由后端归属到受保护的根组织。用户可以通过组织树控件手动展开和折叠层级。如果树接口临时只返回根组织，
+页面会从组织列表重建层级，保证下级组织仍然可见。
+组织编辑支持设置部门负责人，用户编辑支持单独设置直属上级；用户表会展示后端解析后的最终上级领导。
+
 用户管理页会把用户来源显示为 `SSO 名称 (协议)`，例如 `Keycloak (OIDC)`、
 `Corporate LDAP (LDAP)` 或 `Local (LOCAL)`。管理员可以直接从来源标签删除
 多来源用户的单个认证来源；后端会拒绝删除用户最后一个来源。管理员可以重置
 本地用户密码；后端生成随机密码，前端只在弹窗中展示一次并支持复制。LDAP
-用户密码由 LDAP 管理，不会在用户管理页重置。
+用户密码由 LDAP 管理，不会在用户管理页重置。用户新建和编辑支持选择所属组织，
+并配置“用户 + 角色 + 组织范围”的层级授权。组织自身或任一下级组织仍有用户时，
+不允许删除该组织。
 
 在线会话页会用同样的 `SSO 名称 (协议)` 格式显示每个会话的登录来源。该字段
 上线前已存在的会话可能显示为空，需要用户重新登录后才会写入。
@@ -168,7 +181,7 @@ services:
     environment:
       BACKEND_URL: http://backend:8000
       APP_NAME: Temperate
-      # API_BASE_URL: ""  # 留空走 Nginx 代理（推荐）
+      API_BASE_URL: https://api.example.com
     depends_on:
       - backend
 
@@ -190,14 +203,14 @@ services:
 |------|------|--------|------|
 | `BACKEND_URL` | 是 | `http://backend:8000` | 后端服务地址，Nginx 用于反向代理 `/v1` 和 `/health` |
 | `APP_NAME` | 否 | `Temperate` | 显示在页面标题和品牌处的应用名称 |
-| `API_BASE_URL` | 否 | `''`（空） | 前端 axios 的 `baseURL`，留空则请求走相对路径由 Nginx 代理 |
+| `API_BASE_URL` | 否 | `''`（空） | 前端 axios 的 `baseURL`；前端不代理 `/v1` 时设置为后端公开 origin |
 
 ### 本地开发环境变量（`.env`）
 
 | 变量 | 说明 |
 |------|------|
 | `BACKEND_URL` | Vite 开发代理的后端地址 |
-| `VITE_API_BASE_URL` | 不走 Vite 代理时的 API 地址（可选） |
+| `VITE_API_BASE_URL` | 不走 Vite 代理时的后端 API 地址（可选） |
 | `VITE_APP_NAME` | 本地开发时的应用名称（可选） |
 
 ### 相关文件
