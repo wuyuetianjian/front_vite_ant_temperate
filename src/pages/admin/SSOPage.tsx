@@ -11,9 +11,12 @@ import {
 import { useTranslation } from 'react-i18next'
 import { ssoApi } from '../../api/sso'
 import { apiError } from '../../api/client'
+import { settingsApi } from '../../api/settings'
 import { apiOrigin } from '../../config'
-import { useAuthSettingsStore } from '../../store/authSettings'
+import { useAuthStore } from '../../store/auth'
 import type { SSOProvider } from '../../types'
+
+const SVC = '/temperate.v1.TemperateService'
 
 const { Title, Text, Paragraph } = Typography
 const { TextArea } = Input
@@ -131,16 +134,45 @@ export default function SSOPage() {
   const [selectedType, setSelectedType] = useState<ProviderType>('oauth2')
   const [generatingKey, setGeneratingKey] = useState(false)
   const [form] = Form.useForm()
-  const { localAuthEnabled, setLocalAuthEnabled } = useAuthSettingsStore()
+  const [localAuthEnabled, setLocalAuthEnabled] = useState(true)
+  const [savingLocalAuth, setSavingLocalAuth] = useState(false)
+  const user = useAuthStore((s) => s.user)
+  const hasPermission = useAuthStore((s) => s.hasPermission)
+  const canEditLocalAuth = Boolean(user)
+    && hasPermission(`${SVC}/GetSystemSettings`)
+    && hasPermission(`${SVC}/UpdateSystemSettings`)
 
   const load = async () => {
     setLoading(true)
-    try { setProviders(await ssoApi.list(true)) }
+    try {
+      const [list, publicOptions] = await Promise.all([ssoApi.list(true), ssoApi.listPublic()])
+      setProviders(list)
+      setLocalAuthEnabled(publicOptions.localAuthEnabled)
+    }
     catch (err) { message.error(apiError(err)) }
     finally { setLoading(false) }
   }
 
   useEffect(() => { load() }, [])
+
+  const handleLocalAuthChange = async (checked: boolean) => {
+    if (!checked && !providers.some((p) => p.enabled)) {
+      message.warning(t('sso.localAuthDisableWarning'))
+      return
+    }
+    setSavingLocalAuth(true)
+    try {
+      // PATCH /v1/settings replaces every field, so send the current settings back unchanged.
+      const current = await settingsApi.get()
+      const updated = await settingsApi.update({ ...current, local_auth_enabled: checked })
+      setLocalAuthEnabled(updated.local_auth_enabled ?? checked)
+      message.success(t('common.success'))
+    } catch (err) {
+      message.error(apiError(err))
+    } finally {
+      setSavingLocalAuth(false)
+    }
+  }
 
   const openCreate = () => {
     setEditing(null)
@@ -384,18 +416,11 @@ export default function SSOPage() {
           <Col>
             <Switch
               checked={localAuthEnabled}
+              loading={savingLocalAuth}
+              disabled={!canEditLocalAuth}
               checkedChildren={t('common.enabled')}
               unCheckedChildren={t('common.disabled')}
-              onChange={(checked) => {
-                if (!checked) {
-                  const hasEnabled = providers.some((p) => p.enabled)
-                  if (!hasEnabled) {
-                    message.warning(t('sso.localAuthDisableWarning'))
-                    return
-                  }
-                }
-                setLocalAuthEnabled(checked)
-              }}
+              onChange={handleLocalAuthChange}
             />
           </Col>
         </Row>

@@ -1,0 +1,17 @@
+import { lazy } from 'react'
+
+export const BiDashboardPage = lazy(() => import('./pages/BiDashboardPage'))
+export const LoginPage = lazy(() => import('./pages/LoginPage'))
+export const ForbiddenPage = lazy(() => import('./pages/ForbiddenPage'))
+export const SetupPage = lazy(() => import('./pages/SetupPage'))
+export const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'))
+export const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'))
+export const UsersPage = lazy(() => import('./pages/admin/UsersPage'))
+export const RolesPage = lazy(() => import('./pages/admin/RolesPage'))
+export const PermissionsPage = lazy(() => import('./pages/admin/PermissionsPage'))
+export const SSOPage = lazy(() => import('./pages/admin/SSOPage'))
+export const ProfilePage = lazy(() => import('./pages/admin/ProfilePage'))
+export const SessionsPage = lazy(() => import('./pages/admin/SessionsPage'))
+export const AuditLogsPage = lazy(() => import('./pages/admin/AuditLogsPage'))
+export const SettingsPage = lazy(() => import('./pages/admin/SettingsPage'))
+export const ServiceAccountsPage = lazy(() => import('./pages/admin/ServiceAccountsPage'))

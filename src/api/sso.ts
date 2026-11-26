@@ -2,8 +2,13 @@ import client from './client'
 import type { SSOProvider, SSOProviderBrief } from '../types'
 
 export const ssoApi = {
+  /** Public login options: browser-redirect SSO providers + whether local login is enabled. */
   listPublic: () =>
-    client.get<{ providers: SSOProviderBrief[] }>('/v1/sso/providers/public').then((r) => r.data.providers ?? []),
+    client.get<{ providers?: SSOProviderBrief[]; local_auth_enabled?: boolean }>('/v1/sso/providers/public')
+      .then((r) => ({
+        providers: r.data.providers ?? [],
+        localAuthEnabled: r.data.local_auth_enabled ?? true,
+      })),
 
   list: (includeDisabled = true) =>
     client.get<{ providers: SSOProvider[] }>('/v1/sso/providers', { params: { include_disabled: includeDisabled } })

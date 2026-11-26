@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { Button, Checkbox, Divider, Form, Input, Space, Typography, message } from 'antd'
+import { Button, Divider, Form, Input, Space, Typography, message } from 'antd'
 import { useTranslation } from 'react-i18next'
 import axios from 'axios'
 import { authApi } from '../api/auth'
@@ -8,16 +8,17 @@ import { ssoApi } from '../api/sso'
 import { apiError } from '../api/client'
 import { useAuthStore } from '../store/auth'
 import { isCustomIcon, useSystemSettingsStore } from '../store/systemSettings'
-import { useAuthSettingsStore } from '../store/authSettings'
 import { apiUrl } from '../config'
 import type { SSOProviderBrief } from '../types'
 import '../App.css'
 
 const { Text, Title } = Typography
 
-function ssoLoginUrl(providerId: number) {
+function ssoLoginUrl(providerId: number, returnPath = '/admin') {
+  // Only same-origin relative paths are allowed as the post-login destination.
+  const safePath = returnPath.startsWith('/') && !returnPath.startsWith('//') ? returnPath : '/admin'
   const params = new URLSearchParams({
-    redirect_uri: window.location.origin + '/admin',
+    redirect_uri: window.location.origin + safePath,
   })
   return apiUrl(`/v1/sso/login/${providerId}?${params.toString()}`)
 }
@@ -27,7 +28,7 @@ function BrandMark() {
   return (
     <img
       className="brand-mark"
-      src={isCustomIcon(icon) ? icon : 'https://i.postimg.cc/nLrDYrHW/icon.png'}
+      src={isCustomIcon(icon) ? icon : '/favicon.svg'}
       alt=""
       aria-hidden="true"
     />
@@ -44,31 +45,38 @@ function EyeIcon({ crossed = false }: { crossed?: boolean }) {
   )
 }
 
+interface PointerCoords {
+  x: number
+  y: number
+}
+
+function calcTrackingOffset(el: HTMLDivElement | null, pointer: PointerCoords | null, maxDistance: number) {
+  if (!el || !pointer) return { x: 0, y: 0 }
+  const r = el.getBoundingClientRect()
+  const dx = pointer.x - (r.left + r.width / 2)
+  const dy = pointer.y - (r.top + r.height / 2)
+  const dist = Math.min(Math.sqrt(dx ** 2 + dy ** 2), maxDistance)
+  const angle = Math.atan2(dy, dx)
+  return { x: Math.cos(angle) * dist, y: Math.sin(angle) * dist }
+}
+
 function EyeBall({
   size = 48, pupilSize = 16, maxDistance = 10,
   eyeColor = 'white', pupilColor = '#2D2D2D',
-  isBlinking = false, forceLookX, forceLookY,
+  isBlinking = false, pointer, forceLookX, forceLookY,
 }: {
   size?: number; pupilSize?: number; maxDistance?: number
   eyeColor?: string; pupilColor?: string; isBlinking?: boolean
+  pointer: PointerCoords | null
   forceLookX?: number; forceLookY?: number
 }) {
   const [tracked, setTracked] = useState({ x: 0, y: 0 })
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (!ref.current) return
-      const r = ref.current.getBoundingClientRect()
-      const dx = e.clientX - (r.left + r.width / 2)
-      const dy = e.clientY - (r.top + r.height / 2)
-      const dist = Math.min(Math.sqrt(dx ** 2 + dy ** 2), maxDistance)
-      const angle = Math.atan2(dy, dx)
-      setTracked({ x: Math.cos(angle) * dist, y: Math.sin(angle) * dist })
-    }
-    window.addEventListener('mousemove', handler)
-    return () => window.removeEventListener('mousemove', handler)
-  }, [maxDistance])
+    if (!pointer || !ref.current) return
+    setTracked(calcTrackingOffset(ref.current, pointer, maxDistance))
+  }, [pointer, maxDistance])
 
   const pos = forceLookX !== undefined && forceLookY !== undefined ? { x: forceLookX, y: forceLookY } : tracked
 
@@ -88,25 +96,18 @@ function EyeBall({
   )
 }
 
-function Pupil({ size = 12, maxDistance = 5, pupilColor = '#2D2D2D', forceLookX, forceLookY }: {
-  size?: number; maxDistance?: number; pupilColor?: string; forceLookX?: number; forceLookY?: number
+function Pupil({ size = 12, maxDistance = 5, pupilColor = '#2D2D2D', pointer, forceLookX, forceLookY }: {
+  size?: number; maxDistance?: number; pupilColor?: string
+  pointer: PointerCoords | null
+  forceLookX?: number; forceLookY?: number
 }) {
   const [tracked, setTracked] = useState({ x: 0, y: 0 })
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (!ref.current) return
-      const r = ref.current.getBoundingClientRect()
-      const dx = e.clientX - (r.left + r.width / 2)
-      const dy = e.clientY - (r.top + r.height / 2)
-      const dist = Math.min(Math.sqrt(dx ** 2 + dy ** 2), maxDistance)
-      const angle = Math.atan2(dy, dx)
-      setTracked({ x: Math.cos(angle) * dist, y: Math.sin(angle) * dist })
-    }
-    window.addEventListener('mousemove', handler)
-    return () => window.removeEventListener('mousemove', handler)
-  }, [maxDistance])
+    if (!pointer || !ref.current) return
+    setTracked(calcTrackingOffset(ref.current, pointer, maxDistance))
+  }, [pointer, maxDistance])
 
   const pos = forceLookX !== undefined && forceLookY !== undefined ? { x: forceLookX, y: forceLookY } : tracked
 
@@ -125,6 +126,7 @@ function AnimatedCharacters({ isTyping, showPassword, passwordLength }: {
   const [isPurpleBlinking, setIsPurpleBlinking] = useState(false)
   const [isBlackBlinking, setIsBlackBlinking] = useState(false)
   const [isPurplePeeking, setIsPurplePeeking] = useState(false)
+  const [pointer, setPointer] = useState<PointerCoords | null>(null)
   const [positions, setPositions] = useState({
     purple: { faceX: 0, faceY: 0, bodySkew: 0 },
     black: { faceX: 0, faceY: 0, bodySkew: 0 },
@@ -137,6 +139,10 @@ function AnimatedCharacters({ isTyping, showPassword, passwordLength }: {
   const orangeRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    let frameId = 0
+    let latestEvent: MouseEvent | null = null
+
     const calc = (ref: RefObject<HTMLDivElement | null>, e: MouseEvent) => {
       if (!ref.current) return { faceX: 0, faceY: 0, bodySkew: 0 }
       const r = ref.current.getBoundingClientRect()
@@ -148,36 +154,71 @@ function AnimatedCharacters({ isTyping, showPassword, passwordLength }: {
         bodySkew: Math.max(-6, Math.min(6, -dx / 120)),
       }
     }
-    const handler = (e: MouseEvent) => setPositions({
-      purple: calc(purpleRef, e),
-      black: calc(blackRef, e),
-      yellow: calc(yellowRef, e),
-      orange: calc(orangeRef, e),
-    })
-    window.addEventListener('mousemove', handler)
-    return () => window.removeEventListener('mousemove', handler)
+
+    const flush = () => {
+      frameId = 0
+      const e = latestEvent
+      if (!e) return
+      setPointer({ x: e.clientX, y: e.clientY })
+      setPositions({
+        purple: calc(purpleRef, e),
+        black: calc(blackRef, e),
+        yellow: calc(yellowRef, e),
+        orange: calc(orangeRef, e),
+      })
+    }
+
+    const handler = (e: MouseEvent) => {
+      latestEvent = e
+      if (!frameId) {
+        frameId = window.requestAnimationFrame(flush)
+      }
+    }
+
+    window.addEventListener('mousemove', handler, { passive: true })
+    return () => {
+      window.removeEventListener('mousemove', handler)
+      if (frameId) window.cancelAnimationFrame(frameId)
+    }
   }, [])
 
   useEffect(() => {
-    const blink = (set: (v: boolean) => void) => {
-      const t = window.setTimeout(() => {
-        set(true)
-        window.setTimeout(() => { set(false); blink(set) }, 150)
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    let t1 = 0
+    let t2 = 0
+    let inner1 = 0
+    let inner2 = 0
+    const schedulePurple = () => {
+      t1 = window.setTimeout(() => {
+        setIsPurpleBlinking(true)
+        inner1 = window.setTimeout(() => { setIsPurpleBlinking(false); schedulePurple() }, 150)
       }, Math.random() * 4000 + 3000)
-      return t
     }
-    const t1 = blink(setIsPurpleBlinking)
-    const t2 = blink(setIsBlackBlinking)
-    return () => { clearTimeout(t1); clearTimeout(t2) }
+    const scheduleBlack = () => {
+      t2 = window.setTimeout(() => {
+        setIsBlackBlinking(true)
+        inner2 = window.setTimeout(() => { setIsBlackBlinking(false); scheduleBlack() }, 150)
+      }, Math.random() * 4000 + 3000)
+    }
+    schedulePurple()
+    scheduleBlack()
+    return () => {
+      clearTimeout(t1); clearTimeout(t2)
+      clearTimeout(inner1); clearTimeout(inner2)
+    }
   }, [])
 
   useEffect(() => {
     if (passwordLength > 0 && showPassword) {
+      let inner = 0
       const id = window.setInterval(() => {
         setIsPurplePeeking(true)
-        window.setTimeout(() => setIsPurplePeeking(false), 800)
+        inner = window.setTimeout(() => setIsPurplePeeking(false), 800)
       }, 2600)
-      return () => clearInterval(id)
+      return () => {
+        clearInterval(id)
+        clearTimeout(inner)
+      }
     }
   }, [passwordLength, showPassword])
 
@@ -199,7 +240,7 @@ function AnimatedCharacters({ isTyping, showPassword, passwordLength }: {
           top: passwordLength > 0 && showPassword ? '35px' : isLooking ? '65px' : `${40 + pp.faceY}px`,
         }}>
           {[0, 1].map((i) => (
-            <EyeBall key={i} size={18} pupilSize={7} maxDistance={5} isBlinking={isPurpleBlinking}
+            <EyeBall key={i} size={18} pupilSize={7} maxDistance={5} isBlinking={isPurpleBlinking} pointer={pointer}
               forceLookX={passwordLength > 0 && showPassword ? (isPurplePeeking ? 4 : -4) : isLooking ? 3 : undefined}
               forceLookY={passwordLength > 0 && showPassword ? (isPurplePeeking ? 5 : -4) : isLooking ? 4 : undefined}
             />
@@ -218,7 +259,7 @@ function AnimatedCharacters({ isTyping, showPassword, passwordLength }: {
           top: passwordLength > 0 && showPassword ? '28px' : isLooking ? '12px' : `${32 + bp.faceY}px`,
         }}>
           {[0, 1].map((i) => (
-            <EyeBall key={i} size={16} pupilSize={6} maxDistance={4} isBlinking={isBlackBlinking}
+            <EyeBall key={i} size={16} pupilSize={6} maxDistance={4} isBlinking={isBlackBlinking} pointer={pointer}
               forceLookX={passwordLength > 0 && showPassword ? -4 : isLooking ? 0 : undefined}
               forceLookY={passwordLength > 0 && showPassword ? -4 : isLooking ? -4 : undefined}
             />
@@ -234,7 +275,7 @@ function AnimatedCharacters({ isTyping, showPassword, passwordLength }: {
           top: passwordLength > 0 && showPassword ? '85px' : `${90 + op.faceY}px`,
         }}>
           {[0, 1].map((i) => (
-            <Pupil key={i}
+            <Pupil key={i} pointer={pointer}
               forceLookX={passwordLength > 0 && showPassword ? -5 : undefined}
               forceLookY={passwordLength > 0 && showPassword ? -4 : undefined}
             />
@@ -250,7 +291,7 @@ function AnimatedCharacters({ isTyping, showPassword, passwordLength }: {
           top: passwordLength > 0 && showPassword ? '35px' : `${40 + yp.faceY}px`,
         }}>
           {[0, 1].map((i) => (
-            <Pupil key={i}
+            <Pupil key={i} pointer={pointer}
               forceLookX={passwordLength > 0 && showPassword ? -5 : undefined}
               forceLookY={passwordLength > 0 && showPassword ? -4 : undefined}
             />
@@ -268,7 +309,6 @@ function AnimatedCharacters({ isTyping, showPassword, passwordLength }: {
 interface LoginValues {
   username: string
   password: string
-  remember?: boolean
 }
 
 export default function LoginPage() {
@@ -277,7 +317,6 @@ export default function LoginPage() {
   const location = useLocation()
   const setAuth = useAuthStore((s) => s.setAuth)
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
-  const localAuthEnabled = useAuthSettingsStore((s) => s.localAuthEnabled)
 
   const [form] = Form.useForm<LoginValues>()
   const [totpForm] = Form.useForm<{ totp_code: string }>()
@@ -289,6 +328,7 @@ export default function LoginPage() {
   const [preAuthToken, setPreAuthToken] = useState<string | null>(null)
   const serviceName = useSystemSettingsStore((s) => s.settings.service_name)
   const [ssoProviders, setSsoProviders] = useState<SSOProviderBrief[]>([])
+  const [localAuthEnabled, setLocalAuthEnabled] = useState(true)
   const [ssoLoaded, setSsoLoaded] = useState(false)
   const [showLocalForm, setShowLocalForm] = useState(false)
 
@@ -307,21 +347,22 @@ export default function LoginPage() {
   const displayLocalForm = !ssoOnlyMode || showLocalForm
 
   useEffect(() => {
-    ssoApi.listPublic().then((providers) => {
+    ssoApi.listPublic().then(({ providers, localAuthEnabled: enabled }) => {
       setSsoProviders(providers)
+      setLocalAuthEnabled(enabled)
       setSsoLoaded(true)
     }).catch(() => { setSsoLoaded(true) })
   }, [])
+
+  const from = (location.state as { from?: { pathname: string } })?.from?.pathname ?? '/admin'
 
   // Auto-redirect to single SSO when local auth is disabled
   useEffect(() => {
     if (!ssoLoaded || showLocalForm || localAuthEnabled) return
     if (browserSSOProviders.length === 1) {
-      window.location.href = ssoLoginUrl(browserSSOProviders[0].id)
+      window.location.href = ssoLoginUrl(browserSSOProviders[0].id, from)
     }
-  }, [ssoLoaded, showLocalForm, localAuthEnabled, browserSSOProviders])
-
-  const from = (location.state as { from?: { pathname: string } })?.from?.pathname ?? '/admin'
+  }, [ssoLoaded, showLocalForm, localAuthEnabled, browserSSOProviders, from])
 
   // Already logged in → redirect
   useEffect(() => {
@@ -355,7 +396,9 @@ export default function LoginPage() {
         navigate(from, { replace: true })
       }
     } catch (err) {
-      if (axios.isAxiosError(err) && err.response?.status === 403) {
+      if (axios.isAxiosError(err) && err.response?.data?.reason === 'LOCAL_AUTH_DISABLED') {
+        messageApi.error(t('login.error.localAuthDisabled'))
+      } else if (axios.isAxiosError(err) && err.response?.status === 403) {
         const reason = err.response.data?.reason === 'USER_DISABLED' ? '?reason=disabled' : ''
         navigate(`/403${reason}`, { replace: true })
       } else {
@@ -388,7 +431,7 @@ export default function LoginPage() {
           block
           style={{ height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
           onClick={() => {
-            window.location.href = ssoLoginUrl(p.id)
+            window.location.href = ssoLoginUrl(p.id, from)
           }}
         >
           {p.icon && <span>{p.icon}</span>}
@@ -419,11 +462,6 @@ export default function LoginPage() {
               passwordLength={passwordLength}
             />
           </div>
-
-          <nav className="legal-links" aria-label="Legal links">
-            <a href="/privacy-policy">{t('nav.dashboard')}</a>
-            <a href="/terms">Terms of Service</a>
-          </nav>
         </section>
 
         <section className="form-panel" aria-label="Login form">
@@ -508,7 +546,6 @@ export default function LoginPage() {
                   form={form}
                   layout="vertical"
                   requiredMark={false}
-                  initialValues={{ remember: false }}
                   onFinish={handleLogin}
                   className="login-form"
                 >
@@ -551,13 +588,6 @@ export default function LoginPage() {
                     />
                   </Form.Item>
 
-                  <div className="form-row">
-                    <Form.Item name="remember" valuePropName="checked" noStyle>
-                      <Checkbox>{t('login.remember')}</Checkbox>
-                    </Form.Item>
-                    <a href="/forgot-password">{t('login.forgot')}</a>
-                  </div>
-
                   <Button
                     type="primary"
                     htmlType="submit"
@@ -568,13 +598,6 @@ export default function LoginPage() {
                     {t('login.button')}
                   </Button>
                 </Form>
-
-                {browserSSOProviders.length === 0 && (
-                  <Space className="signup-row" size={4}>
-                    <Text>{t('login.noAccount')}</Text>
-                    <a href="/signup">{t('login.signUp')}</a>
-                  </Space>
-                )}
 
                 {/* SSO buttons below local form (when local auth is enabled) */}
                 {!ssoOnlyMode && browserSSOProviders.length > 0 && (

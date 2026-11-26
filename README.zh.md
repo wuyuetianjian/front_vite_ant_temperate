@@ -100,7 +100,7 @@ origin，并把 `server.http.public_url` 设置为同一个后端公开 origin�
 
 登录页对本地用户和 LDAP 用户复用同一个用户名/密码表单。后端会先认证本地用户；
 当本地用户不存在或本地密码校验失败时，再回退到 LDAP。LDAP provider 不会作为
-单独的登录按钮显示；OIDC 和 SAML provider 会作为跳转登录按钮显示。
+单独的登录按钮显示；OIDC 和 SAML provider 会作为跳转登录按钮显示，并在登录完成后回跳原目标路由。拥有系统设置权限的管理员可在 SSO 页面切换“本地认证”开关（持久化到后端 `system_settings` 并通过 `/v1/sso/providers/public` 下发）；关闭后普通本地密码登录会被拒绝，管理员仍可通过应急入口登录。
 
 SSO provider 页面支持在保存 LDAP 配置前进行账号测试。测试会使用当前表单中输入
 的配置和测试账号密码；测试通过后才能保存。管理员也可以选择“不测试直接保存”。

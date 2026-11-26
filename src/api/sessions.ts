@@ -1,5 +1,5 @@
 import client from './client'
-import type { ListSessionsReply, PageParams, UserSession } from '../types'
+import type { ListSessionsReply, PageParams, SessionStatusFilter, UserSession } from '../types'
 
 type UserSessionWire = UserSession & {
   userId?: number
@@ -19,12 +19,12 @@ function normalizeSession(session: UserSessionWire): UserSession {
 }
 
 export const sessionsApi = {
-  list: (params?: PageParams & { username?: string }) =>
-    client.get<ListSessionsReply>('/v1/sessions', { params }).then((r) => ({
+  list: (params?: PageParams & { username?: string; status?: SessionStatusFilter }, signal?: AbortSignal) =>
+    client.get<ListSessionsReply>('/v1/sessions', { params, signal }).then((r) => ({
       ...r.data,
       sessions: (r.data.sessions ?? []).map((session) => normalizeSession(session)),
     })),
 
-  kick: (id: number, meta?: { detail?: string; resource_name?: string }) =>
-    client.post(`/v1/sessions/${id}/kick`, meta ?? {}),
+  // The backend builds the audit detail itself from the session record.
+  kick: (id: number) => client.post(`/v1/sessions/${id}/kick`),
 }

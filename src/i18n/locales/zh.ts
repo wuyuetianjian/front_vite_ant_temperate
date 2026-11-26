@@ -92,6 +92,7 @@ export default {
       passwordMin: '密码至少 6 个字符',
       failed: '用户名或密码错误',
       disabled: '账号已被禁用，请联系管理员',
+      localAuthDisabled: '本地账号登录已关闭，请使用 SSO 登录',
     },
     adminFallback: '管理员本地登录',
   },
@@ -311,7 +312,9 @@ export default {
     statusActive: '在线',
     statusKicked: '已踢出',
     statusExpired: '已过期',
+    statusAll: '全部状态',
     filterUser: '按用户筛选',
+    logoutDetail: '登录时间: {{loginAt}} · 在线: {{duration}} · 客户端: {{ip}}',
   },
   auditLogs: {
     title: '审计日志',

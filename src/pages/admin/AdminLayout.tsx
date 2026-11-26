@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react'
 import { Outlet, useNavigate, useLocation, Link } from 'react-router-dom'
 import {
-  Avatar, Button, Dropdown, Layout, Menu, Space, Typography, notification,
+  App as AntdApp, Avatar, Button, Dropdown, Layout, Menu, Space, Typography,
   theme as antdTheme, type MenuProps,
 } from 'antd'
 import {
@@ -29,6 +29,7 @@ const SVC = '/temperate.v1.TemperateService'
 
 export default function AdminLayout() {
   const { t, i18n } = useTranslation()
+  const { notification } = AntdApp.useApp()
   const navigate = useNavigate()
   const location = useLocation()
   const { user, token: authToken, clearAuth, hasPermission } = useAuthStore()
@@ -46,7 +47,7 @@ export default function AdminLayout() {
       duration: 4,
     })
     navigate('/login', { replace: true })
-  }, [clearAuth, navigate, t])
+  }, [clearAuth, navigate, notification, t])
 
   const handleExpired = useCallback(() => {
     clearAuth()
@@ -56,7 +57,7 @@ export default function AdminLayout() {
       duration: 0,
     })
     navigate('/login', { replace: true })
-  }, [clearAuth, navigate, t])
+  }, [clearAuth, navigate, notification, t])
 
   useSessionWS({ token: authToken, onKicked: handleKicked, onExpired: handleExpired })
 
@@ -66,16 +67,22 @@ export default function AdminLayout() {
   const handleLogout = async () => {
     let ssoLogoutUrl = ''
     try {
-      const res = await sessionsApi.list({ username: user?.username })
-      const session = res.sessions?.find((s) => s.status === 'active')
       let detail = `logout for "${user?.username ?? ''}"`
-      if (session?.login_at) {
-        const loginTime = new Date(session.login_at)
-        const durationMs = Date.now() - loginTime.getTime()
-        const h = Math.floor(durationMs / 3_600_000)
-        const m = Math.floor((durationMs % 3_600_000) / 60_000)
-        const duration = h > 0 ? `${h}h ${m}m` : `${m}m`
-        detail += ` · 登录时间: ${loginTime.toLocaleString()} · 在线: ${duration} · 客户端: ${session.ip}`
+      if (hasPermission(`${SVC}/ListSessions`)) {
+        const res = await sessionsApi.list({ username: user?.username, status: 'active' })
+        const session = res.sessions?.find((s) => s.status === 'active')
+        if (session?.login_at) {
+          const loginTime = new Date(session.login_at)
+          const durationMs = Date.now() - loginTime.getTime()
+          const h = Math.floor(durationMs / 3_600_000)
+          const m = Math.floor((durationMs % 3_600_000) / 60_000)
+          const duration = h > 0 ? `${h}h ${m}m` : `${m}m`
+          detail += ` · ${t('sessions.logoutDetail', {
+            loginAt: loginTime.toLocaleString(),
+            duration,
+            ip: session.ip || '—',
+          })}`
+        }
       }
       const reply = await authApi.logout({ detail, redirect_uri: `${window.location.origin}/login` })
       ssoLogoutUrl = reply?.sso_logout_url ?? ''

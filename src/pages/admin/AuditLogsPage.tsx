@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   Button, DatePicker, Input, Select, Space, Table, Tabs, Tag, Typography, type TableProps,
 } from 'antd'
@@ -100,10 +100,11 @@ export default function AuditLogsPage() {
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS)
+  const [appliedFilters, setAppliedFilters] = useState<Filters>(DEFAULT_FILTERS)
 
   const pageSize = config.defaultPageSize
 
-  const load = async (p: number, currentTab: TabKey, f: Filters) => {
+  const load = useCallback(async (p: number, currentTab: TabKey, f: Filters) => {
     setLoading(true)
     try {
       const res = await auditLogsApi.list({
@@ -127,29 +128,31 @@ export default function AuditLogsPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [pageSize])
 
-  useEffect(() => { load(page, tab, filters) }, [page])
+  useEffect(() => {
+    void load(page, tab, appliedFilters)
+  }, [load, page, tab, appliedFilters])
 
   const handleSearch = (overrides?: Partial<Filters>) => {
     const f = { ...filters, ...overrides }
     setFilters(f)
+    setAppliedFilters(f)
     setPage(1)
-    load(1, tab, f)
   }
 
   const handleReset = () => {
     setFilters(DEFAULT_FILTERS)
+    setAppliedFilters(DEFAULT_FILTERS)
     setPage(1)
-    load(1, tab, DEFAULT_FILTERS)
   }
 
   const handleTabChange = (key: string) => {
     const next = key as TabKey
     setTab(next)
     setFilters(DEFAULT_FILTERS)
+    setAppliedFilters(DEFAULT_FILTERS)
     setPage(1)
-    load(1, next, DEFAULT_FILTERS)
   }
 
   const rangePresets = [

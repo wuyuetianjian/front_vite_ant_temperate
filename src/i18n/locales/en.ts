@@ -92,6 +92,7 @@ export default {
       passwordMin: 'Password must be at least 6 characters.',
       failed: 'Invalid username or password.',
       disabled: 'This account has been disabled. Please contact your administrator.',
+      localAuthDisabled: 'Local password login is disabled. Please sign in with SSO.',
     },
     adminFallback: 'Admin local login',
   },
@@ -311,7 +312,9 @@ export default {
     statusActive: 'Active',
     statusKicked: 'Kicked',
     statusExpired: 'Expired',
+    statusAll: 'All Statuses',
     filterUser: 'Filter by user',
+    logoutDetail: 'Login: {{loginAt}} · Online: {{duration}} · Client: {{ip}}',
   },
   auditLogs: {
     title: 'Audit Logs',

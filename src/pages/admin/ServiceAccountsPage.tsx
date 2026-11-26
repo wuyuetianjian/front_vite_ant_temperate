@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space,
   Switch, Table, Tag, Tabs, Tooltip, Typography, message, type TableProps,
@@ -231,7 +231,7 @@ export default function ServiceAccountsPage() {
 
   const pageSize = config.defaultPageSize
 
-  const load = async (p = page) => {
+  const load = useCallback(async (p = page) => {
     setLoading(true)
     try {
       const res = await serviceAccountsApi.list({ page_size: pageSize, page_token: (p - 1) * pageSize })
@@ -242,9 +242,9 @@ export default function ServiceAccountsPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [page, pageSize])
 
-  useEffect(() => { load() }, [page])
+  useEffect(() => { void load() }, [load])
   useEffect(() => {
     rolesApi.list({ page_size: 200 }).then((r) => setRoles(r.roles)).catch(() => {})
   }, [])
@@ -262,8 +262,11 @@ export default function ServiceAccountsPage() {
       createForm.resetFields()
       setCurrentToken(res.token)
       setTokenModalOpen(true)
-      load(1)
-      setPage(1)
+      if (page === 1) {
+        void load(1)
+      } else {
+        setPage(1)
+      }
     } catch (e) {
       message.error(apiError(e))
     } finally {

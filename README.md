@@ -108,7 +108,12 @@ can be restored to the built-in default from the same settings panel.
 The login page uses one username/password form for both local and LDAP users. The
 backend checks the local user first, then falls back to LDAP if the local user is
 missing or the password check fails. LDAP providers are not shown as separate
-login buttons. OIDC and SAML providers are shown as redirect login buttons.
+login buttons. OIDC and SAML providers are shown as redirect login buttons and
+preserve the originally requested route after sign-in. Administrators with
+system-settings permission can toggle `local_auth_enabled` on the SSO page
+(persisted in `system_settings` and exposed via `/v1/sso/providers/public`); when
+disabled, regular local password logins are rejected while administrators retain
+emergency local login access.
 
 The SSO provider page supports LDAP configuration testing before saving. The test
 uses the values currently entered in the form plus the supplied test account; the

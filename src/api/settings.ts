@@ -15,6 +15,7 @@ function normalizeSettings(settings: SystemSettingsWire): SystemSettings {
     default_theme_preset: settings.default_theme_preset ?? 'glass',
     default_theme_mode: settings.default_theme_mode ?? 'light',
     default_theme_config: settings.default_theme_config ?? '',
+    local_auth_enabled: settings.local_auth_enabled ?? true,
   }
 }
 

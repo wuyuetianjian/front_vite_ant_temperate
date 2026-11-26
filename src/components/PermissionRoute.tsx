@@ -7,6 +7,7 @@ interface Props {
 }
 
 export default function PermissionRoute({ operation, children }: Props) {
+  useAuthStore((s) => s.user)
   const hasPermission = useAuthStore((s) => s.hasPermission)
   return hasPermission(operation) ? <>{children}</> : <Navigate to="/403" replace />
 }

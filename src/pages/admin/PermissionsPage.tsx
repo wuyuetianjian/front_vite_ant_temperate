@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   Button, Form, Input, Modal, Popconfirm, Radio, Space,
   Table, Tag, Tooltip, Typography, message, type TableProps,
@@ -25,7 +25,7 @@ export default function PermissionsPage() {
 
   const pageSize = config.defaultPageSize
 
-  const load = async (p = page) => {
+  const load = useCallback(async (p = page) => {
     setLoading(true)
     try {
       const res = await permissionsApi.list({ page_size: pageSize, page_token: (p - 1) * pageSize })
@@ -34,9 +34,9 @@ export default function PermissionsPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [page, pageSize])
 
-  useEffect(() => { load() }, [page])
+  useEffect(() => { void load() }, [load])
 
   const handleCreate = async (values: { module: string; action: string; operation?: string; description?: string }) => {
     setSubmitting(true)

@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
 import { RouterProvider } from 'react-router-dom'
-import { App as AntdApp, ConfigProvider } from 'antd'
+import { App as AntdApp, ConfigProvider, Spin } from 'antd'
+import zhCN from 'antd/locale/zh_CN'
+import enUS from 'antd/locale/en_US'
+import { useTranslation } from 'react-i18next'
 import { useThemeStore } from './store/theme'
 import { useWallpaperStore } from './store/wallpaper'
 import { isCustomIcon, useSystemSettingsStore } from './store/systemSettings'
-import { useAuthStore } from './store/auth'
+import { useAuthStore, resetAuth } from './store/auth'
 import { authApi } from './api/auth'
 import { router } from './router'
-import { parseThemeConfig } from './theme/presets'
+import { parseThemeConfig, resolveSystemTheme } from './theme/presets'
 import { useAntdThemeConfig } from './theme/antd'
 
 function WallpaperBackground({ enabled }: { enabled: boolean }) {
@@ -28,17 +31,41 @@ function WallpaperBackground({ enabled }: { enabled: boolean }) {
 }
 
 export default function App() {
-  const { mode, preset, customConfig, resolved } = useThemeStore()
+  const { i18n } = useTranslation()
+  const { mode, preset, customConfig } = useThemeStore()
   const settings = useSystemSettingsStore((s) => s.settings)
   const loadSystemSettings = useSystemSettingsStore((s) => s.load)
   const usesPersonalTheme = customConfig !== ''
   const effectivePreset = (usesPersonalTheme ? preset : settings.default_theme_preset || preset) as typeof preset
   const effectiveMode = usesPersonalTheme ? mode : (settings.default_theme_mode || mode) as typeof mode
   const effectiveConfig = usesPersonalTheme ? customConfig : settings.default_theme_config
-  const isDark = (effectiveMode === 'system' ? resolved() : effectiveMode) === 'dark'
-  const configProps = useAntdThemeConfig(effectivePreset, effectiveMode, effectiveConfig)
+
+  // Track OS color scheme changes so 'system' mode reacts live
+  const [systemScheme, setSystemScheme] = useState<'light' | 'dark'>(() => resolveSystemTheme())
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = (e: MediaQueryListEvent) => setSystemScheme(e.matches ? 'dark' : 'light')
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  const resolvedMode: 'light' | 'dark' = effectiveMode === 'system' ? systemScheme : effectiveMode
+  const isDark = resolvedMode === 'dark'
+  const configProps = useAntdThemeConfig(effectivePreset, resolvedMode, effectiveConfig)
   const wallpaperUrl = useWallpaperStore((s) => s.url)
+  const isZh = (i18n.resolvedLanguage ?? i18n.language ?? 'zh').startsWith('zh')
+  const antdLocale = isZh ? zhCN : enUS
+
   const [ssoCompleting, setSSOCompleting] = useState(() => new URL(window.location.href).searchParams.has('sso_token'))
+  const [authChecking, setAuthChecking] = useState(() => {
+    const hasSSOToken = new URL(window.location.href).searchParams.has('sso_token')
+    return !hasSSOToken && useAuthStore.getState().isAuthenticated()
+  })
+
+  useEffect(() => {
+    document.documentElement.lang = isZh ? 'zh-CN' : 'en'
+  }, [isZh])
 
   useEffect(() => {
     loadSystemSettings().catch(() => {})
@@ -59,21 +86,33 @@ export default function App() {
         useAuthStore.getState().setAuth(ssoToken, user)
       })
       .catch(() => {
-        localStorage.removeItem('auth_token')
-        useAuthStore.getState().clearAuth()
+        resetAuth()
       })
       .finally(() => setSSOCompleting(false))
   }, [])
 
+  // Validate existing token on startup to avoid flashing an unauthorized shell
   useEffect(() => {
-    if (ssoCompleting) return
+    if (ssoCompleting || !authChecking) return
+    authApi.me()
+      .then((user) => {
+        useAuthStore.getState().updateUser(user)
+      })
+      .catch(() => {
+        resetAuth()
+      })
+      .finally(() => setAuthChecking(false))
+  }, [ssoCompleting, authChecking])
+
+  useEffect(() => {
+    if (ssoCompleting || authChecking) return
     if (window.location.pathname === '/setup') return
     authApi.getInitialPassword()
       .then((result) => {
         if (result.available) router.navigate('/setup', { replace: true })
       })
       .catch(() => {})
-  }, [ssoCompleting])
+  }, [ssoCompleting, authChecking])
 
   useEffect(() => {
     document.title = settings.service_name || 'Temperate'
@@ -85,7 +124,7 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = isDark ? 'dark' : 'light'
     document.documentElement.dataset.themePreset = effectivePreset
-    const config = parseThemeConfig(effectiveConfig, effectivePreset, effectiveMode)
+    const config = parseThemeConfig(effectiveConfig, effectivePreset, resolvedMode)
     const variables: Record<string, string> = {
       '--theme-primary': config.primaryColor,
       '--theme-bg-layout': config.backgroundColor,
@@ -96,7 +135,7 @@ export default function App() {
       '--theme-radius': `${config.borderRadius}px`,
     }
     for (const [name, value] of Object.entries(variables)) document.documentElement.style.setProperty(name, value)
-  }, [effectiveConfig, effectiveMode, effectivePreset, isDark])
+  }, [effectiveConfig, resolvedMode, effectivePreset, isDark])
 
   // Sync wallpaper CSS variable
   useEffect(() => {
@@ -108,11 +147,19 @@ export default function App() {
     }
   }, [wallpaperUrl])
 
+  const booting = ssoCompleting || authChecking
+
   return (
-    <ConfigProvider {...configProps}>
+    <ConfigProvider {...configProps} locale={antdLocale}>
       <AntdApp className={configProps.app?.className}>
         <WallpaperBackground enabled={effectivePreset === 'glass'} />
-        {ssoCompleting ? null : <RouterProvider router={router} />}
+        {booting ? (
+          <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Spin size="large" />
+          </div>
+        ) : (
+          <RouterProvider router={router} />
+        )}
       </AntdApp>
     </ConfigProvider>
   )

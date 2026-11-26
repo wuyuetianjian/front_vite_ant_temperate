@@ -3,6 +3,8 @@ import config from '../config'
 import client from '../api/client'
 
 const POLL_INTERVAL = 30_000
+const INITIAL_RECONNECT_MS = 3_000
+const MAX_RECONNECT_MS = 30_000
 
 type Options = {
   token: string | null
@@ -23,6 +25,7 @@ function buildWSUrl(token: string): string {
 export function useSessionWS({ token, onKicked, onExpired }: Options) {
   const onKickedRef = useRef(onKicked)
   const onExpiredRef = useRef(onExpired)
+  const wsConnectedRef = useRef(false)
 
   useEffect(() => {
     onKickedRef.current = onKicked
@@ -37,11 +40,17 @@ export function useSessionWS({ token, onKicked, onExpired }: Options) {
     let terminated = false
     let ws: WebSocket | null = null
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+    let backoffMs = INITIAL_RECONNECT_MS
 
     function connect() {
       if (stopped || terminated) return
 
       ws = new WebSocket(buildWSUrl(token!))
+
+      ws.onopen = () => {
+        wsConnectedRef.current = true
+        backoffMs = INITIAL_RECONNECT_MS
+      }
 
       ws.onmessage = (e: MessageEvent) => {
         try {
@@ -59,9 +68,11 @@ export function useSessionWS({ token, onKicked, onExpired }: Options) {
       }
 
       ws.onclose = () => {
+        wsConnectedRef.current = false
         ws = null
         if (!stopped && !terminated) {
-          reconnectTimer = setTimeout(connect, 5000)
+          reconnectTimer = setTimeout(connect, backoffMs)
+          backoffMs = Math.min(backoffMs * 2, MAX_RECONNECT_MS)
         }
       }
 
@@ -74,17 +85,30 @@ export function useSessionWS({ token, onKicked, onExpired }: Options) {
 
     return () => {
       stopped = true
+      wsConnectedRef.current = false
       if (reconnectTimer) clearTimeout(reconnectTimer)
       ws?.close()
     }
   }, [token])
 
-  // Polling fallback: /v1/auth/me every 30s — 401 is handled by axios interceptor
+  // Fallback polling: only when WS is disconnected and tab is visible
   useEffect(() => {
     if (!token) return
-    const id = setInterval(() => {
-      client.get('/v1/auth/me').catch(() => {/* interceptor handles 401 */})
-    }, POLL_INTERVAL)
-    return () => clearInterval(id)
+    const checkMe = () => {
+      if (!wsConnectedRef.current && !document.hidden) {
+        client.get('/v1/auth/me').catch(() => {/* interceptor handles 401 */})
+      }
+    }
+    const id = setInterval(checkMe, POLL_INTERVAL)
+    const onVisibility = () => {
+      if (!document.hidden && !wsConnectedRef.current) {
+        checkMe()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [token])
 }

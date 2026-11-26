@@ -159,6 +159,7 @@ export interface SystemSettings {
   default_theme_preset: string
   default_theme_mode: string
   default_theme_config: string
+  local_auth_enabled?: boolean
 }
 
 export interface ListSessionsReply {
@@ -175,6 +176,8 @@ export interface PageParams {
   page_size?: number
   page_token?: number
 }
+
+export type SessionStatusFilter = 'active' | 'kicked' | ''
 
 export interface ListUsersReply {
   users: User[]

@@ -1,42 +1,63 @@
+import { Suspense, type ReactNode } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { Spin } from 'antd'
 import ProtectedRoute from './components/ProtectedRoute'
 import PermissionRoute from './components/PermissionRoute'
-import BiDashboardPage from './pages/BiDashboardPage'
-import LoginPage from './pages/LoginPage'
-import ForbiddenPage from './pages/ForbiddenPage'
-import SetupPage from './pages/SetupPage'
-import AdminLayout from './pages/admin/AdminLayout'
-import DashboardPage from './pages/admin/DashboardPage'
-import UsersPage from './pages/admin/UsersPage'
-import RolesPage from './pages/admin/RolesPage'
-import PermissionsPage from './pages/admin/PermissionsPage'
-import SSOPage from './pages/admin/SSOPage'
-import ProfilePage from './pages/admin/ProfilePage'
-import SessionsPage from './pages/admin/SessionsPage'
-import AuditLogsPage from './pages/admin/AuditLogsPage'
-import SettingsPage from './pages/admin/SettingsPage'
-import ServiceAccountsPage from './pages/admin/ServiceAccountsPage'
+import ErrorBoundary from './components/ErrorBoundary'
+import {
+  AdminLayout,
+  AuditLogsPage,
+  BiDashboardPage,
+  DashboardPage,
+  ForbiddenPage,
+  LoginPage,
+  PermissionsPage,
+  ProfilePage,
+  RolesPage,
+  ServiceAccountsPage,
+  SessionsPage,
+  SettingsPage,
+  SSOPage,
+  SetupPage,
+  UsersPage,
+} from './lazyPages'
 
 const SVC = '/temperate.v1.TemperateService'
 
+function withSuspense(node: ReactNode) {
+  return (
+    <ErrorBoundary>
+      <Suspense
+        fallback={(
+          <div style={{ minHeight: 240, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Spin />
+          </div>
+        )}
+      >
+        {node}
+      </Suspense>
+    </ErrorBoundary>
+  )
+}
+
 export const router = createBrowserRouter([
-  { path: '/login', element: <LoginPage /> },
-  { path: '/403', element: <ForbiddenPage /> },
-  { path: '/setup', element: <SetupPage /> },
+  { path: '/login', element: withSuspense(<LoginPage />) },
+  { path: '/403', element: withSuspense(<ForbiddenPage />) },
+  { path: '/setup', element: withSuspense(<SetupPage />) },
   {
     path: '/admin',
     element: (
       <ProtectedRoute>
-        <AdminLayout />
+        {withSuspense(<AdminLayout />)}
       </ProtectedRoute>
     ),
     children: [
-      { index: true, element: <DashboardPage /> },
+      { index: true, element: withSuspense(<DashboardPage />) },
       {
         path: 'users',
         element: (
           <PermissionRoute operation={`${SVC}/ListUsers`}>
-            <UsersPage />
+            {withSuspense(<UsersPage />)}
           </PermissionRoute>
         ),
       },
@@ -44,7 +65,7 @@ export const router = createBrowserRouter([
         path: 'roles',
         element: (
           <PermissionRoute operation={`${SVC}/ListRoles`}>
-            <RolesPage />
+            {withSuspense(<RolesPage />)}
           </PermissionRoute>
         ),
       },
@@ -52,7 +73,7 @@ export const router = createBrowserRouter([
         path: 'permissions',
         element: (
           <PermissionRoute operation={`${SVC}/ListPermissions`}>
-            <PermissionsPage />
+            {withSuspense(<PermissionsPage />)}
           </PermissionRoute>
         ),
       },
@@ -60,7 +81,7 @@ export const router = createBrowserRouter([
         path: 'sso',
         element: (
           <PermissionRoute operation={`${SVC}/ListSSOProviders`}>
-            <SSOPage />
+            {withSuspense(<SSOPage />)}
           </PermissionRoute>
         ),
       },
@@ -68,7 +89,7 @@ export const router = createBrowserRouter([
         path: 'sessions',
         element: (
           <PermissionRoute operation={`${SVC}/ListSessions`}>
-            <SessionsPage />
+            {withSuspense(<SessionsPage />)}
           </PermissionRoute>
         ),
       },
@@ -76,7 +97,7 @@ export const router = createBrowserRouter([
         path: 'audit-logs',
         element: (
           <PermissionRoute operation={`${SVC}/ListAuditLogs`}>
-            <AuditLogsPage />
+            {withSuspense(<AuditLogsPage />)}
           </PermissionRoute>
         ),
       },
@@ -84,7 +105,7 @@ export const router = createBrowserRouter([
         path: 'settings',
         element: (
           <PermissionRoute operation={`${SVC}/GetSystemSettings`}>
-            <SettingsPage />
+            {withSuspense(<SettingsPage />)}
           </PermissionRoute>
         ),
       },
@@ -92,7 +113,7 @@ export const router = createBrowserRouter([
         path: 'service-accounts',
         element: (
           <PermissionRoute operation={`${SVC}/ListServiceAccounts`}>
-            <ServiceAccountsPage />
+            {withSuspense(<ServiceAccountsPage />)}
           </PermissionRoute>
         ),
       },
@@ -100,9 +121,9 @@ export const router = createBrowserRouter([
         path: 'organizations',
         element: <Navigate to="/admin/users" replace />,
       },
-      { path: 'profile', element: <ProfilePage /> },
+      { path: 'profile', element: withSuspense(<ProfilePage />) },
     ],
   },
-  { path: '/', element: <BiDashboardPage /> },
+  { path: '/', element: withSuspense(<BiDashboardPage />) },
   { path: '*', element: <Navigate to="/" replace /> },
 ])

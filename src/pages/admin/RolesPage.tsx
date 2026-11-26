@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   Button, Form, Input, Modal, Popconfirm, Select, Space,
   Table, Tag, Tooltip, Typography, message, type TableProps,
@@ -34,7 +34,7 @@ export default function RolesPage() {
 
   const pageSize = config.defaultPageSize
 
-  const load = async (p = page) => {
+  const load = useCallback(async (p = page) => {
     setLoading(true)
     try {
       const res = await rolesApi.list({ page_size: pageSize, page_token: (p - 1) * pageSize })
@@ -43,9 +43,9 @@ export default function RolesPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [page, pageSize])
 
-  useEffect(() => { load() }, [page])
+  useEffect(() => { void load() }, [load])
   useEffect(() => {
     permissionsApi.list({ page_size: 500 }).then((r) => setAllPerms(r.permissions))
     rolesApi.list({ page_size: 100 }).then((r) => setAllRoles(r.roles))
