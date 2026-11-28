@@ -1,14 +1,15 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect, useMemo } from 'react'
 import { Outlet, useNavigate, useLocation, Link } from 'react-router-dom'
 import {
-  App as AntdApp, Avatar, Button, Dropdown, Layout, Menu, Space, Typography,
-  theme as antdTheme, type MenuProps,
+  App as AntdApp, Avatar, Breadcrumb, Button, Drawer, Dropdown, Input, Layout, Menu, Modal, Space,
+  Tooltip, Typography, theme as antdTheme, type MenuProps,
 } from 'antd'
 import {
   UserOutlined, TeamOutlined, SafetyOutlined, DashboardOutlined,
   LogoutOutlined, GlobalOutlined, MoonOutlined, SunOutlined, DesktopOutlined,
   MenuFoldOutlined, MenuUnfoldOutlined, KeyOutlined, AppstoreOutlined, ApartmentOutlined,
-  MonitorOutlined, FileSearchOutlined, SettingOutlined, RobotOutlined,
+  MonitorOutlined, FileSearchOutlined, SettingOutlined, RobotOutlined, SearchOutlined,
+  FundProjectionScreenOutlined, RightOutlined,
 } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../store/auth'
@@ -19,13 +20,23 @@ import { authApi } from '../../api/auth'
 import { sessionsApi } from '../../api/sessions'
 import { isCustomIcon, useSystemSettingsStore } from '../../store/systemSettings'
 import { themePresets } from '../../theme/presets'
+import '../../styles/admin-workspace.css'
 
 const { Sider, Header, Content } = Layout
 
 const SIDER_WIDTH = 220
 const SIDER_COLLAPSED_WIDTH = 64
 const USER_DOCK_HEIGHT = 64
+const SIDER_STORAGE_KEY = 'admin_sider_collapsed'
 const SVC = '/temperate.v1.TemperateService'
+
+interface CommandTarget {
+  key: string
+  label: string
+  path: string
+  icon: React.ReactNode
+  section: string
+}
 
 export default function AdminLayout() {
   const { t, i18n } = useTranslation()
@@ -36,8 +47,59 @@ export default function AdminLayout() {
   const { preset, setPreset, resolved } = useThemeStore()
   const updateUser = useAuthStore((s) => s.updateUser)
   const systemSettings = useSystemSettingsStore((s) => s.settings)
-  const [collapsed, setCollapsed] = useState(false)
+
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 991px)').matches : false,
+  )
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(SIDER_STORAGE_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [changePasswordOpen, setChangePasswordOpen] = useState(false)
+  const [cmdOpen, setCmdOpen] = useState(false)
+  const [cmdQuery, setCmdQuery] = useState('')
+  const [cmdIndex, setCmdIndex] = useState(0)
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(max-width: 991px)')
+    const onChange = (e: MediaQueryListEvent) => {
+      setIsMobile(e.matches)
+      if (!e.matches) setMobileMenuOpen(false)
+    }
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  const toggleCollapsed = useCallback(() => {
+    if (isMobile) {
+      setMobileMenuOpen((v) => !v)
+      return
+    }
+    setCollapsed((prev) => {
+      const next = !prev
+      try { localStorage.setItem(SIDER_STORAGE_KEY, next ? '1' : '0') } catch { /* ignore */ }
+      return next
+    })
+  }, [isMobile])
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCmdQuery('')
+        setCmdIndex(0)
+        setCmdOpen((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   const handleKicked = useCallback(() => {
     authApi.logout().catch(() => {})
     clearAuth()
@@ -89,8 +151,6 @@ export default function AdminLayout() {
     } catch { /* ignore — local logout still proceeds */ }
     clearAuth()
     if (ssoLogoutUrl) {
-      // SSO session: hand off to the IdP to terminate its session, then it
-      // redirects back to /login.
       window.location.href = ssoLogoutUrl
       return
     }
@@ -112,48 +172,56 @@ export default function AdminLayout() {
     return 'dashboard'
   })()
 
+  const canUsers = hasPermission(`${SVC}/ListUsers`)
+  const canServiceAccounts = hasPermission(`${SVC}/ListServiceAccounts`)
+  const canRoles = hasPermission(`${SVC}/ListRoles`)
+  const canPermissions = hasPermission(`${SVC}/ListPermissions`)
+  const canSSO = hasPermission(`${SVC}/ListSSOProviders`)
+  const canSessions = hasPermission(`${SVC}/ListSessions`)
+  const canAuditLogs = hasPermission(`${SVC}/ListAuditLogs`)
   const hasSettings = hasPermission(`${SVC}/GetSystemSettings`)
+
   const adminChildren: MenuProps['items'] = [
-    hasPermission(`${SVC}/ListUsers`) && {
+    canUsers && {
       key: 'users',
       icon: <UserOutlined />,
-      label: <Link to="/admin/users">{t('nav.users')}</Link>,
+      label: <Link to="/admin/users" onClick={() => setMobileMenuOpen(false)}>{t('nav.users')}</Link>,
     },
-    hasPermission(`${SVC}/ListServiceAccounts`) && {
+    canServiceAccounts && {
       key: 'service-accounts',
       icon: <RobotOutlined />,
-      label: <Link to="/admin/service-accounts">{t('nav.serviceAccounts')}</Link>,
+      label: <Link to="/admin/service-accounts" onClick={() => setMobileMenuOpen(false)}>{t('nav.serviceAccounts')}</Link>,
     },
-    hasPermission(`${SVC}/ListRoles`) && {
+    canRoles && {
       key: 'roles',
       icon: <TeamOutlined />,
-      label: <Link to="/admin/roles">{t('nav.roles')}</Link>,
+      label: <Link to="/admin/roles" onClick={() => setMobileMenuOpen(false)}>{t('nav.roles')}</Link>,
     },
-    hasPermission(`${SVC}/ListPermissions`) && {
+    canPermissions && {
       key: 'permissions',
       icon: <SafetyOutlined />,
-      label: <Link to="/admin/permissions">{t('nav.permissions')}</Link>,
+      label: <Link to="/admin/permissions" onClick={() => setMobileMenuOpen(false)}>{t('nav.permissions')}</Link>,
     },
-    hasPermission(`${SVC}/ListSSOProviders`) && {
+    canSSO && {
       key: 'sso',
       icon: <ApartmentOutlined />,
-      label: <Link to="/admin/sso">{t('nav.sso')}</Link>,
+      label: <Link to="/admin/sso" onClick={() => setMobileMenuOpen(false)}>{t('nav.sso')}</Link>,
     },
-    hasPermission(`${SVC}/ListSessions`) && {
+    canSessions && {
       key: 'sessions',
       icon: <MonitorOutlined />,
-      label: <Link to="/admin/sessions">{t('nav.sessions')}</Link>,
+      label: <Link to="/admin/sessions" onClick={() => setMobileMenuOpen(false)}>{t('nav.sessions')}</Link>,
     },
-    hasPermission(`${SVC}/ListAuditLogs`) && {
+    canAuditLogs && {
       key: 'audit-logs',
       icon: <FileSearchOutlined />,
-      label: <Link to="/admin/audit-logs">{t('nav.auditLogs')}</Link>,
+      label: <Link to="/admin/audit-logs" onClick={() => setMobileMenuOpen(false)}>{t('nav.auditLogs')}</Link>,
     },
     hasSettings && { type: 'divider' as const },
     hasSettings && {
       key: 'settings',
       icon: <SettingOutlined />,
-      label: <Link to="/admin/settings">{t('nav.settings')}</Link>,
+      label: <Link to="/admin/settings" onClick={() => setMobileMenuOpen(false)}>{t('nav.settings')}</Link>,
     },
   ].filter(Boolean) as MenuProps['items']
 
@@ -161,7 +229,7 @@ export default function AdminLayout() {
     {
       key: 'dashboard',
       icon: <DashboardOutlined />,
-      label: <Link to="/admin">{t('nav.dashboard')}</Link>,
+      label: <Link to="/admin" onClick={() => setMobileMenuOpen(false)}>{t('nav.dashboard')}</Link>,
     },
     ...(adminChildren && adminChildren.length > 0
       ? [{
@@ -172,6 +240,54 @@ export default function AdminLayout() {
         }]
       : []),
   ]
+
+  const commandTargets = useMemo<CommandTarget[]>(() => {
+    const items: CommandTarget[] = [
+      { key: 'dashboard', label: t('nav.dashboard'), path: '/admin', icon: <DashboardOutlined />, section: t('nav.admin') },
+      { key: 'cockpit', label: t('nav.cockpit'), path: '/', icon: <FundProjectionScreenOutlined />, section: t('nav.cockpit') },
+      { key: 'profile', label: t('nav.profile'), path: '/admin/profile', icon: <UserOutlined />, section: t('nav.profile') },
+    ]
+    if (canUsers) items.push({ key: 'users', label: t('nav.users'), path: '/admin/users', icon: <UserOutlined />, section: t('nav.admin') })
+    if (canServiceAccounts) items.push({ key: 'service-accounts', label: t('nav.serviceAccounts'), path: '/admin/service-accounts', icon: <RobotOutlined />, section: t('nav.admin') })
+    if (canRoles) items.push({ key: 'roles', label: t('nav.roles'), path: '/admin/roles', icon: <TeamOutlined />, section: t('nav.admin') })
+    if (canPermissions) items.push({ key: 'permissions', label: t('nav.permissions'), path: '/admin/permissions', icon: <SafetyOutlined />, section: t('nav.admin') })
+    if (canSSO) items.push({ key: 'sso', label: t('nav.sso'), path: '/admin/sso', icon: <ApartmentOutlined />, section: t('nav.admin') })
+    if (canSessions) items.push({ key: 'sessions', label: t('nav.sessions'), path: '/admin/sessions', icon: <MonitorOutlined />, section: t('nav.admin') })
+    if (canAuditLogs) items.push({ key: 'audit-logs', label: t('nav.auditLogs'), path: '/admin/audit-logs', icon: <FileSearchOutlined />, section: t('nav.admin') })
+    if (hasSettings) items.push({ key: 'settings', label: t('nav.settings'), path: '/admin/settings', icon: <SettingOutlined />, section: t('nav.admin') })
+    return items
+  }, [t, canUsers, canServiceAccounts, canRoles, canPermissions, canSSO, canSessions, canAuditLogs, hasSettings])
+
+  const filteredCommands = useMemo(() => {
+    const q = cmdQuery.trim().toLowerCase()
+    if (!q) return commandTargets
+    return commandTargets.filter(
+      (item) => item.label.toLowerCase().includes(q) || item.path.toLowerCase().includes(q),
+    )
+  }, [cmdQuery, commandTargets])
+
+  const breadcrumbItems = useMemo(() => {
+    const map: Record<string, string> = {
+      dashboard: t('nav.dashboard'),
+      users: t('nav.users'),
+      'service-accounts': t('nav.serviceAccounts'),
+      roles: t('nav.roles'),
+      permissions: t('nav.permissions'),
+      sso: t('nav.sso'),
+      sessions: t('nav.sessions'),
+      'audit-logs': t('nav.auditLogs'),
+      settings: t('nav.settings'),
+      profile: t('nav.profile'),
+    }
+    const current = map[selectedKey] ?? t('nav.dashboard')
+    if (selectedKey === 'dashboard') {
+      return [{ title: current }]
+    }
+    return [
+      { title: <Link to="/admin">{t('nav.dashboard')}</Link> },
+      { title: current },
+    ]
+  }, [selectedKey, t])
 
   const themeItems: MenuProps['items'] = themePresets.map((item) => ({
     key: item.key,
@@ -219,105 +335,157 @@ export default function AdminLayout() {
   ]
 
   const displayName = user?.display_name || user?.username || t('common.unknown')
+  const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
+
+  const renderBrandHeader = (isCompact: boolean) => (
+    <div
+      onClick={() => {
+        setMobileMenuOpen(false)
+        navigate('/')
+      }}
+      style={{
+        height: 56, display: 'flex', alignItems: 'center',
+        justifyContent: isCompact ? 'center' : 'flex-start',
+        padding: isCompact ? 0 : '0 16px', gap: 10,
+        borderBottom: '1px solid var(--glass-border)',
+        overflow: 'hidden',
+        cursor: 'pointer',
+      }}
+    >
+      <div style={{
+        width: 30, height: 30, borderRadius: 10, flexShrink: 0,
+        background: isCustomIcon(systemSettings.corner_icon) ? 'rgba(255,255,255,0.72)' : 'linear-gradient(135deg, #3b82f6, #60a5fa)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        boxShadow: '0 2px 8px var(--glass-accent-glow), inset 0 1px 0 rgba(255,255,255,0.25)',
+        overflow: 'hidden',
+      }}>
+        {isCustomIcon(systemSettings.corner_icon) ? (
+          <img src={systemSettings.corner_icon} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        ) : (
+          <AppstoreOutlined style={{ color: '#fff', fontSize: 14 }} />
+        )}
+      </div>
+      {!isCompact && (
+        <Typography.Text strong ellipsis style={{ fontSize: 15, color: 'var(--glass-text-primary)' }}>
+          {systemSettings.service_name}
+        </Typography.Text>
+      )}
+    </div>
+  )
 
   return (
     <Layout style={{ minHeight: '100vh', background: 'transparent', position: 'relative', zIndex: 2 }}>
-      <Sider
-        width={SIDER_WIDTH}
-        collapsedWidth={SIDER_COLLAPSED_WIDTH}
-        collapsed={collapsed}
-        className="glass"
-        style={{
-          position: 'fixed', left: 0, top: 0, bottom: USER_DOCK_HEIGHT, zIndex: 100,
-          background: 'transparent',
-          borderRight: '1px solid var(--glass-border)',
-          borderBottom: '1px solid var(--glass-border)',
-          borderRadius: 0,
-          overflow: 'hidden',
-        }}
-      >
-        {/* Logo */}
-        <div
-          onClick={() => navigate('/')}
-          style={{
-            height: 56, display: 'flex', alignItems: 'center',
-            justifyContent: collapsed ? 'center' : 'flex-start',
-            padding: collapsed ? 0 : '0 16px', gap: 10,
-            borderBottom: '1px solid var(--glass-border)',
-            overflow: 'hidden',
-            cursor: 'pointer',
-          }}
+      {!isMobile ? (
+        <>
+          <Sider
+            width={SIDER_WIDTH}
+            collapsedWidth={SIDER_COLLAPSED_WIDTH}
+            collapsed={collapsed}
+            className="glass"
+            style={{
+              position: 'fixed', left: 0, top: 0, bottom: USER_DOCK_HEIGHT, zIndex: 100,
+              background: 'transparent',
+              borderRight: '1px solid var(--glass-border)',
+              borderBottom: '1px solid var(--glass-border)',
+              borderRadius: 0,
+              overflow: 'hidden',
+            }}
+          >
+            {renderBrandHeader(collapsed)}
+
+            <Menu
+              mode="inline"
+              selectedKeys={[selectedKey]}
+              defaultOpenKeys={['admin']}
+              items={menuItems}
+              style={{
+                border: 'none',
+                marginTop: 8,
+                background: 'transparent',
+                height: `calc(100vh - ${USER_DOCK_HEIGHT + 64}px)`,
+                overflowY: 'auto',
+                paddingBottom: 12,
+              }}
+              theme={isDark ? 'dark' : 'light'}
+            />
+          </Sider>
+
+          {/* Profile dock intentionally outside the navigation container */}
+          <Tooltip title={collapsed ? `${displayName} · ${t('nav.profile')}` : undefined} placement="right">
+            <div
+              className="glass"
+              style={{
+                position: 'fixed',
+                left: 0,
+                bottom: 0,
+                zIndex: 101,
+                width: collapsed ? SIDER_COLLAPSED_WIDTH : SIDER_WIDTH,
+                height: USER_DOCK_HEIGHT,
+                padding: collapsed ? 0 : '0 12px',
+                borderRadius: 0,
+                borderRight: '1px solid var(--glass-border)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: collapsed ? 'center' : 'flex-start',
+                gap: 10,
+                overflow: 'hidden',
+                cursor: 'pointer',
+                transition: 'width 0.2s, padding 0.2s',
+              }}
+              onClick={() => navigate('/admin/profile')}
+            >
+              <Avatar size={32} icon={<UserOutlined />} style={{ flexShrink: 0, background: token.colorPrimary }} />
+              {!collapsed && (
+                <Typography.Text ellipsis style={{ flex: 1, fontSize: 13, color: 'var(--glass-text-primary)' }}>
+                  {displayName}
+                </Typography.Text>
+              )}
+            </div>
+          </Tooltip>
+        </>
+      ) : (
+        <Drawer
+          placement="left"
+          open={mobileMenuOpen}
+          onClose={() => setMobileMenuOpen(false)}
+          size={SIDER_WIDTH}
+          closable={false}
+          styles={{ body: { padding: 0, display: 'flex', flexDirection: 'column', height: '100%' } }}
         >
-          <div style={{
-            width: 30, height: 30, borderRadius: 10, flexShrink: 0,
-            background: isCustomIcon(systemSettings.corner_icon) ? 'rgba(255,255,255,0.72)' : 'linear-gradient(135deg, #3b82f6, #60a5fa)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: '0 2px 8px var(--glass-accent-glow), inset 0 1px 0 rgba(255,255,255,0.25)',
-            overflow: 'hidden',
-          }}>
-            {isCustomIcon(systemSettings.corner_icon) ? (
-              <img src={systemSettings.corner_icon} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            ) : (
-              <AppstoreOutlined style={{ color: '#fff', fontSize: 14 }} />
-            )}
+          {renderBrandHeader(false)}
+          <div style={{ flex: 1, overflowY: 'auto' }}>
+            <Menu
+              mode="inline"
+              selectedKeys={[selectedKey]}
+              defaultOpenKeys={['admin']}
+              items={menuItems}
+              style={{ border: 'none', marginTop: 8, background: 'transparent' }}
+              theme={isDark ? 'dark' : 'light'}
+            />
           </div>
-          {!collapsed && (
-            <Typography.Text strong ellipsis style={{ fontSize: 15, color: 'var(--glass-text-primary)' }}>
-              {systemSettings.service_name}
-            </Typography.Text>
-          )}
-        </div>
-
-        <Menu
-          mode="inline"
-          selectedKeys={[selectedKey]}
-          defaultOpenKeys={['admin']}
-          items={menuItems}
-          style={{
-            border: 'none',
-            marginTop: 8,
-            background: 'transparent',
-            height: `calc(100vh - ${USER_DOCK_HEIGHT + 64}px)`,
-            overflowY: 'auto',
-            paddingBottom: 12,
-          }}
-          theme={isDark ? 'dark' : 'light'}
-        />
-      </Sider>
-
-      {/* Profile is intentionally outside the navigation container. */}
-      <div
-        className="glass"
-        style={{
-          position: 'fixed',
-          left: 0,
-          bottom: 0,
-          zIndex: 101,
-          width: collapsed ? SIDER_COLLAPSED_WIDTH : SIDER_WIDTH,
-          height: USER_DOCK_HEIGHT,
-          padding: collapsed ? 0 : '0 12px',
-          borderRadius: 0,
-          borderRight: '1px solid var(--glass-border)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: collapsed ? 'center' : 'flex-start',
-          gap: 10,
-          overflow: 'hidden',
-          cursor: 'pointer',
-          transition: 'width 0.2s, padding 0.2s',
-        }}
-        onClick={() => navigate('/admin/profile')}
-      >
-        <Avatar size={32} icon={<UserOutlined />} style={{ flexShrink: 0, background: token.colorPrimary }} />
-        {!collapsed && (
-          <Typography.Text ellipsis style={{ flex: 1, fontSize: 13, color: 'var(--glass-text-primary)' }}>
-            {displayName}
-          </Typography.Text>
-        )}
-      </div>
+          <div
+            style={{
+              height: USER_DOCK_HEIGHT,
+              padding: '0 14px',
+              borderTop: '1px solid var(--glass-border)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              cursor: 'pointer',
+            }}
+            onClick={() => {
+              setMobileMenuOpen(false)
+              navigate('/admin/profile')
+            }}
+          >
+            <Avatar size={32} icon={<UserOutlined />} style={{ flexShrink: 0, background: token.colorPrimary }} />
+            <Typography.Text ellipsis style={{ flex: 1, fontSize: 13 }}>{displayName}</Typography.Text>
+          </div>
+        </Drawer>
+      )}
 
       <Layout style={{
-        marginLeft: collapsed ? SIDER_COLLAPSED_WIDTH : SIDER_WIDTH,
+        marginLeft: isMobile ? 0 : (collapsed ? SIDER_COLLAPSED_WIDTH : SIDER_WIDTH),
         transition: 'margin-left 0.2s',
         background: 'transparent',
       }}>
@@ -328,20 +496,51 @@ export default function AdminLayout() {
             position: 'sticky', top: 8, zIndex: 99,
             height: 52, lineHeight: '52px',
             margin: '8px 16px 0',
-            padding: '0 16px',
+            padding: '0 14px',
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            gap: 12,
             background: 'transparent',
             borderRadius: 'var(--glass-radius-lg)',
           }}
         >
-          <Button
-            type="text"
-            icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-            onClick={() => setCollapsed((v) => !v)}
-            style={{ color: 'var(--glass-text-primary)' }}
-          />
+          <Space size={10} style={{ minWidth: 0 }}>
+            <Tooltip title={t('nav.toggleSidebar')}>
+              <Button
+                type="text"
+                icon={(isMobile ? !mobileMenuOpen : collapsed) ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+                onClick={toggleCollapsed}
+                style={{ color: 'var(--glass-text-primary)' }}
+              />
+            </Tooltip>
+            <Breadcrumb items={breadcrumbItems} className="admin-hide-mobile" />
+          </Space>
 
-          <Space size={8}>
+          <Space size={6}>
+            <Tooltip title={t('nav.quickJump')}>
+              <button
+                type="button"
+                className="admin-cmd-trigger"
+                onClick={() => {
+                  setCmdQuery('')
+                  setCmdIndex(0)
+                  setCmdOpen(true)
+                }}
+              >
+                <SearchOutlined />
+                <span className="admin-hide-mobile">{t('nav.quickJump')}</span>
+                <kbd className="admin-cmd-kbd admin-hide-mobile">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+              </button>
+            </Tooltip>
+
+            <Tooltip title={t('nav.cockpit')}>
+              <Button
+                type="text"
+                icon={<FundProjectionScreenOutlined />}
+                onClick={() => navigate('/')}
+                style={{ color: 'var(--glass-text-primary)' }}
+              />
+            </Tooltip>
+
             {/* Language switch */}
             <Dropdown
               menu={{
@@ -354,7 +553,9 @@ export default function AdminLayout() {
               }}
               placement="bottomRight"
             >
-              <Button type="text" icon={<GlobalOutlined />} style={{ color: 'var(--glass-text-primary)' }} />
+              <Tooltip title={t('nav.switchLanguage')}>
+                <Button type="text" icon={<GlobalOutlined />} style={{ color: 'var(--glass-text-primary)' }} />
+              </Tooltip>
             </Dropdown>
 
             {/* Theme switch */}
@@ -366,14 +567,16 @@ export default function AdminLayout() {
               }}
               placement="bottomRight"
             >
-              <Button type="text" icon={isDark ? <MoonOutlined /> : <SunOutlined />} style={{ color: 'var(--glass-text-primary)' }} />
+              <Tooltip title={t('nav.switchTheme')}>
+                <Button type="text" icon={isDark ? <MoonOutlined /> : <SunOutlined />} style={{ color: 'var(--glass-text-primary)' }} />
+              </Tooltip>
             </Dropdown>
 
             {/* User menu */}
             <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
               <Space style={{ cursor: 'pointer', padding: '0 4px' }}>
                 <Avatar size={28} icon={<UserOutlined />} style={{ background: token.colorPrimary }} />
-                <Typography.Text style={{ fontSize: 13, color: 'var(--glass-text-primary)' }}>
+                <Typography.Text className="admin-hide-mobile" style={{ fontSize: 13, color: 'var(--glass-text-primary)' }}>
                   {displayName}
                 </Typography.Text>
               </Space>
@@ -381,17 +584,82 @@ export default function AdminLayout() {
           </Space>
         </Header>
 
-        <Content style={{ padding: 24, paddingTop: 20, minHeight: 'calc(100vh - 56px)' }}>
+        <Content className="admin-content-wrap" style={{ padding: 24, paddingTop: 20, minHeight: 'calc(100vh - 56px)' }}>
           <Outlet />
         </Content>
       </Layout>
 
-      <ChangePasswordModal
-        open={changePasswordOpen}
-        onSuccess={() => setChangePasswordOpen(false)}
-        onCancel={() => setChangePasswordOpen(false)}
-      />
+      {/* Quick Jump Command Palette */}
+      <Modal
+        open={cmdOpen}
+        onCancel={() => setCmdOpen(false)}
+        footer={null}
+        closable={false}
+        width={480}
+        destroyOnHidden
+        styles={{ body: { padding: 14 } }}
+      >
+        <Input
+          autoFocus
+          prefix={<SearchOutlined style={{ color: 'var(--ant-color-text-quaternary)' }} />}
+          placeholder={t('nav.quickJumpPlaceholder')}
+          allowClear
+          value={cmdQuery}
+          onChange={(e) => {
+            setCmdQuery(e.target.value)
+            setCmdIndex(0)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault()
+              setCmdIndex((i) => Math.min(Math.max(filteredCommands.length - 1, 0), i + 1))
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault()
+              setCmdIndex((i) => Math.max(0, i - 1))
+            } else if (e.key === 'Enter' && filteredCommands[cmdIndex]) {
+              e.preventDefault()
+              const target = filteredCommands[cmdIndex]
+              setCmdOpen(false)
+              navigate(target.path)
+            }
+          }}
+          style={{ marginBottom: 10 }}
+        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 320, overflowY: 'auto' }}>
+          {filteredCommands.length === 0 ? (
+            <Typography.Text type="secondary" style={{ textAlign: 'center', padding: '20px 0' }}>
+              {t('nav.quickJumpEmpty')}
+            </Typography.Text>
+          ) : (
+            filteredCommands.map((item, idx) => (
+              <button
+                key={item.key}
+                type="button"
+                className={`admin-cmd-item${idx === cmdIndex ? ' is-active' : ''}`}
+                onMouseEnter={() => setCmdIndex(idx)}
+                onClick={() => {
+                  setCmdOpen(false)
+                  navigate(item.path)
+                }}
+              >
+                <Space size={10}>
+                  <span style={{ color: token.colorPrimary }}>{item.icon}</span>
+                  <span>{item.label}</span>
+                </Space>
+                <RightOutlined style={{ fontSize: 11, opacity: 0.45 }} />
+              </button>
+            ))
+          )}
+        </div>
+      </Modal>
 
+      {changePasswordOpen && (
+        <ChangePasswordModal
+          open={changePasswordOpen}
+          onSuccess={() => setChangePasswordOpen(false)}
+          onCancel={() => setChangePasswordOpen(false)}
+        />
+      )}
     </Layout>
   )
 }

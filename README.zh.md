@@ -24,16 +24,13 @@ npm install
 npm run dev
 ```
 
-开发服务器默认启动在 `http://localhost:5173`。`/v1` 和 `/health` 请求会被 Vite 代理到后端（见 `vite.config.ts`）。
+开发服务器默认启动在 `http://localhost:5173`。浏览器通过 `VITE_API_BASE_URL` 直接调用后端接口（不经过 Vite 代理），需确保后端 `server.http.allowed_origins` 放行 `http://localhost:5173`。
 
-**开发环境变量**（`.env` 文件，不提交到版本库）：
+**开发环境变量**（`.env.development` / `.env`）：
 
 ```env
-# 后端地址，仅用于 Vite 开发代理
-BACKEND_URL=http://localhost:8000
-
-# 若不走 Vite 代理，可直接指定 API 地址（可选）
-# VITE_API_BASE_URL=http://localhost:8000
+# 后端直连 API 地址
+VITE_API_BASE_URL=http://localhost:8000
 ```
 
 ---
@@ -66,6 +63,7 @@ origin，并把 `server.http.public_url` 设置为同一个后端公开 origin�
 
 | 页面 | 路径 | 所需权限 |
 |------|------|----------|
+| 数据智能驾驶舱 | `/` | （公开访问；已登录且有权限时自动同步实时统计） |
 | 仪表盘 | `/admin` | （任意已登录用户） |
 | 用户与组织管理 | `/admin/users` | `ListUsers` |
 | 角色管理 | `/admin/roles` | `ListRoles` |
@@ -76,6 +74,12 @@ origin，并把 `server.http.public_url` 设置为同一个后端公开 origin�
 | 系统设置 | `/admin/settings` | `GetSystemSettings` |
 | **服务账号** | `/admin/service-accounts` | `ListServiceAccounts` |
 | 个人设置 | `/admin/profile` | （任意已登录用户） |
+
+### 后台工作区交互体验
+
+- **响应式壳层与快速跳转** — 桌面端侧边栏自动记忆折叠状态，`< 992px` 自动切换为抽屉式导航；顶栏提供当前页面面包屑、操作提示、一键返回驾驶舱（`/`）及 `⌘K` / `Ctrl+K` 快捷命令面板。
+- **交互式仪表盘** — 按权限展示可点击跳转的指标卡片（用户、角色、权限、在线会话）、快捷功能入口、近期审计动态与当前账号安全概览。
+- **精细化管理页体验** — 全新设计的用户与组织架构工作台：自研全主题适配的 `OrgTree` 组织树（层级引导竖线、实时搜索与命中高亮、一键展开/收起、子树含下级总人数胶囊与直属/总计提示、禁用态标识、悬停 `•••` 与右键双入口、快速调整上级组织弹窗、三段式组织拖拉调级与同级排序且成员与子部门自动随迁，以及成员拖入组织）、带可点击面包屑/部门负责人/下级部门快捷下钻胶囊的组织概览卡、**成员列表 / 可视化组织架构图（`OrgChartView`，支持部门卡片拖拉调级、缩放与分支折叠）**双视图切换以及多选成员批量调整组织；角色与权限页支持搜索、模块筛选与按模块分组/全选清空的权限分配；在线会话页支持自动刷新开关与在线时长显示；审计日志全面双语化并提供暗色安全、支持复制的点击式变更对比浮层；SSO 页支持回调地址一键复制与可折叠协议参考；系统设置页提供底部悬浮保存栏与未保存变更提醒。
 
 ### 用户主题预设
 
@@ -165,7 +169,7 @@ docker build -t temperate-web .
 ```bash
 docker run -d \
   -p 80:80 \
-  -e BACKEND_URL=http://backend:8000 \
+  -e API_BASE_URL=http://localhost:8000 \
   -e APP_NAME=Temperate \
   temperate-web
 ```
@@ -179,9 +183,8 @@ services:
     ports:
       - "80:80"
     environment:
-      BACKEND_URL: http://backend:8000
-      APP_NAME: Temperate
       API_BASE_URL: https://api.example.com
+      APP_NAME: Temperate
     depends_on:
       - backend
 
@@ -197,20 +200,19 @@ services:
 
 ### 容器环境变量
 
-所有配置均通过环境变量注入，无需重新构建镜像。
+所有配置均通过环境变量注入，无需重新构建镜像。Nginx 仅托管静态 SPA 资源，不反向代理后端接口。
 
 | 变量 | 必填 | 默认值 | 说明 |
 |------|------|--------|------|
-| `BACKEND_URL` | 是 | `http://backend:8000` | 后端服务地址，Nginx 用于反向代理 `/v1` 和 `/health` |
+| `API_BASE_URL` | 是 | `''`（空） | 浏览器直连的后端公开 API 地址（用于 Axios、WebSocket 与 SSO） |
+| `BACKEND_URL` | 否 | `''`（空） | 兼容别名：未设置 `API_BASE_URL` 时自动回退读取 |
 | `APP_NAME` | 否 | `Temperate` | 显示在页面标题和品牌处的应用名称 |
-| `API_BASE_URL` | 否 | `''`（空） | 前端 axios 的 `baseURL`；前端不代理 `/v1` 时设置为后端公开 origin |
 
-### 本地开发环境变量（`.env`）
+### 本地开发环境变量（`.env.development` / `.env`）
 
 | 变量 | 说明 |
 |------|------|
-| `BACKEND_URL` | Vite 开发代理的后端地址 |
-| `VITE_API_BASE_URL` | 不走 Vite 代理时的后端 API 地址（可选） |
+| `VITE_API_BASE_URL` | 后端直连 API 地址（例如 `http://localhost:8000`） |
 | `VITE_APP_NAME` | 本地开发时的应用名称（可选） |
 
 ### 相关文件

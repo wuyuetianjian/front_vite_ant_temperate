@@ -15,7 +15,7 @@ interface ThemeColorControlProps {
 
 const themeColorOptions = (token: keyof ThemeCustomConfig) =>
   token === 'backgroundColor' || token === 'surfaceColor'
-    ? ['#ffffff', '#f8fafc', '#f5f5f5', '#f1f5f9', '#f8fafc', '#fff7ed', '#fdf4ff', '#0f172a', '#111827']
+    ? ['#ffffff', '#f8fafc', '#f5f5f5', '#f1f5f9', '#e2e8f0', '#fff7ed', '#fdf4ff', '#0f172a', '#111827']
     : ['#ffffff', '#1677ff', '#1976d2', '#7c3aed', '#0ea5e9', '#16a34a', '#f97316', '#e11d48', '#18181b']
 
 function ThemeColorControl({ label, value, token, onChange }: ThemeColorControlProps) {
@@ -90,7 +90,7 @@ export default function ThemePresetPanel() {
   }
 
   return (
-    <Card bordered={false} className="theme-preset-panel" style={{ borderRadius: 12, gridColumn: '1 / -1' }}>
+    <Card variant="borderless" className="theme-preset-panel" style={{ borderRadius: 12, gridColumn: '1 / -1' }}>
       {contextHolder}
       <Space align="center" style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }}>
         <div>

@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space,
-  Switch, Table, Tag, Tabs, Tooltip, Typography, message, type TableProps,
+  Alert, App as AntdApp, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space,
+  Switch, Table, Tag, Tabs, Tooltip, Typography, type TableProps,
 } from 'antd'
 import {
-  PlusOutlined, ReloadOutlined, DeleteOutlined, CopyOutlined, ApiOutlined,
+  PlusOutlined, ReloadOutlined, DeleteOutlined, CopyOutlined, ApiOutlined, SearchOutlined,
 } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { serviceAccountsApi } from '../../api/serviceAccounts'
 import { rolesApi } from '../../api/roles'
 import { apiError } from '../../api/client'
-import config from '../../config'
+import config, { apiOrigin } from '../../config'
 import type { ServiceAccount, Role } from '../../types'
 
 const { Text, Paragraph } = Typography
@@ -104,7 +104,8 @@ interface TokenModalProps {
 
 function TokenModal({ open, token, onClose }: TokenModalProps) {
   const { t } = useTranslation()
-  const baseUrl = window.location.origin
+  const { message } = AntdApp.useApp()
+  const baseUrl = apiOrigin()
   const templates = buildCodeTemplates(token, baseUrl)
 
   const copyToken = () => {
@@ -127,7 +128,7 @@ function TokenModal({ open, token, onClose }: TokenModalProps) {
       okText={t('common.confirm')}
       cancelButtonProps={{ style: { display: 'none' } }}
       width={720}
-      destroyOnClose
+      destroyOnHidden
     >
       <Alert
         type="warning"
@@ -155,8 +156,8 @@ function TokenModal({ open, token, onClose }: TokenModalProps) {
           >
             {token}
           </Paragraph>
-          <Button icon={<CopyOutlined />} onClick={copyToken}>
-            {t('common.confirm')}
+          <Button type="primary" icon={<CopyOutlined />} onClick={copyToken}>
+            {t('common.copy')}
           </Button>
         </div>
       </div>
@@ -181,6 +182,7 @@ function TokenModal({ open, token, onClose }: TokenModalProps) {
 
 function CodeBlock({ code }: { code: string }) {
   const { t } = useTranslation()
+  const { message } = AntdApp.useApp()
   const copy = () => navigator.clipboard.writeText(code).then(() => message.success(t('serviceAccounts.tokenCopied')))
   return (
     <div style={{ position: 'relative' }}>
@@ -209,9 +211,11 @@ function CodeBlock({ code }: { code: string }) {
 
 export default function ServiceAccountsPage() {
   const { t } = useTranslation()
+  const { message } = AntdApp.useApp()
   const [accounts, setAccounts] = useState<ServiceAccount[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(false)
   const [roles, setRoles] = useState<Role[]>([])
 
@@ -242,7 +246,15 @@ export default function ServiceAccountsPage() {
     } finally {
       setLoading(false)
     }
-  }, [page, pageSize])
+  }, [message, page, pageSize])
+
+  const filteredAccounts = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return accounts
+    return accounts.filter(
+      (a) => a.name.toLowerCase().includes(q) || (a.description ?? '').toLowerCase().includes(q),
+    )
+  }, [accounts, search])
 
   useEffect(() => { void load() }, [load])
   useEffect(() => {
@@ -372,8 +384,17 @@ export default function ServiceAccountsPage() {
       title: t('serviceAccounts.expiresAt'),
       dataIndex: 'expires_at',
       key: 'expires_at',
-      render: (v: string | null) =>
-        v ? new Date(v).toLocaleDateString() : <Text type="secondary">{t('serviceAccounts.neverExpires')}</Text>,
+      render: (v: string | null) => {
+        if (!v) return <Text type="secondary">{t('serviceAccounts.neverExpires')}</Text>
+        const date = new Date(v)
+        const isExpired = !Number.isNaN(date.getTime()) && date.getTime() < Date.now()
+        return (
+          <Space size={6}>
+            <span>{date.toLocaleDateString()}</span>
+            {isExpired && <Tag color="error" style={{ margin: 0 }}>{t('serviceAccounts.expired')}</Tag>}
+          </Space>
+        )
+      },
     },
     {
       title: t('common.actions'),
@@ -398,7 +419,9 @@ export default function ServiceAccountsPage() {
             okText={t('common.confirm')}
             cancelText={t('common.cancel')}
           >
-            <Button size="small" danger icon={<DeleteOutlined />} />
+            <Tooltip title={t('common.delete')}>
+              <Button size="small" danger icon={<DeleteOutlined />} />
+            </Tooltip>
           </Popconfirm>
         </Space>
       ),
@@ -406,22 +429,34 @@ export default function ServiceAccountsPage() {
   ]
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
-        <div>
-          <Typography.Title level={4} style={{ margin: 0 }}>{t('serviceAccounts.title')}</Typography.Title>
+    <div className="admin-page">
+      <div className="admin-page-header">
+        <div className="admin-page-heading">
+          <Typography.Title level={4} className="admin-page-title">{t('serviceAccounts.title')}</Typography.Title>
           <Typography.Text type="secondary">{t('serviceAccounts.subtitle')}</Typography.Text>
         </div>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => { createForm.resetFields(); setCreateOpen(true) }}>
-          {t('serviceAccounts.create')}
-        </Button>
+        <Space wrap>
+          <Input
+            prefix={<SearchOutlined style={{ color: 'var(--ant-color-text-quaternary)' }} />}
+            placeholder={t('serviceAccounts.searchPlaceholder')}
+            allowClear
+            style={{ width: 220 }}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <Button icon={<ReloadOutlined />} onClick={() => void load()}>{t('common.refresh')}</Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => { createForm.resetFields(); setCreateOpen(true) }}>
+            {t('serviceAccounts.create')}
+          </Button>
+        </Space>
       </div>
 
       <Table
         rowKey="id"
         columns={columns}
-        dataSource={accounts}
+        dataSource={filteredAccounts}
         loading={loading}
+        scroll={{ x: 820 }}
         pagination={{ current: page, pageSize, total, onChange: setPage, showTotal: (n) => t('common.total', { count: n }), styles: { item: { borderRadius: 999 } } }}
         bordered={false}
         style={{ borderRadius: 12, overflow: 'hidden' }}
@@ -436,7 +471,7 @@ export default function ServiceAccountsPage() {
         confirmLoading={submitting}
         okText={t('common.create')}
         cancelText={t('common.cancel')}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={createForm} layout="vertical" onFinish={handleCreate} style={{ marginTop: 16 }}>
           <Form.Item name="name" label={t('serviceAccounts.name')} rules={[{ required: true, message: t('serviceAccounts.nameRequired') }]}>
@@ -468,7 +503,7 @@ export default function ServiceAccountsPage() {
         confirmLoading={submitting}
         okText={t('common.save')}
         cancelText={t('common.cancel')}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={editForm} layout="vertical" onFinish={handleEdit} style={{ marginTop: 16 }}>
           <Form.Item name="description" label={t('serviceAccounts.description')}>
@@ -497,7 +532,7 @@ export default function ServiceAccountsPage() {
         confirmLoading={submitting}
         okText={t('common.confirm')}
         cancelText={t('common.cancel')}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={regenForm} layout="vertical" onFinish={handleRegen} style={{ marginTop: 16 }}>
           <Form.Item name="expires_in_days" label={t('serviceAccounts.expiresInDays')}>

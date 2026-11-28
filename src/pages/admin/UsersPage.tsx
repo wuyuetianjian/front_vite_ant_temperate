@@ -6,12 +6,15 @@ import {
   type ThHTMLAttributes,
 } from 'react'
 import {
-  Button, Dropdown, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch,
-  Table, Tag, Tree, TreeSelect, Typography, message, type MenuProps, type TableProps, type TreeDataNode,
+  Alert, App as AntdApp, Avatar, Button, Col, Dropdown, Form, Input, InputNumber, Modal, Popconfirm,
+  Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, TreeSelect, Typography,
+  type MenuProps, type TableProps,
 } from 'antd'
 import {
-  DeleteOutlined, EditOutlined, KeyOutlined, PlusOutlined,
-  ReloadOutlined, SafetyCertificateOutlined, SearchOutlined,
+  ApartmentOutlined, ColumnHeightOutlined, DeleteOutlined, EditOutlined,
+  HolderOutlined, KeyOutlined, PartitionOutlined, PlusOutlined, ReloadOutlined,
+  SafetyCertificateOutlined, SearchOutlined, SwapOutlined, UnorderedListOutlined, UserOutlined,
+  VerticalAlignMiddleOutlined,
 } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { usersApi } from '../../api/users'
@@ -21,6 +24,8 @@ import { authApi } from '../../api/auth'
 import { ssoApi } from '../../api/sso'
 import { apiError } from '../../api/client'
 import { useSystemSettingsStore } from '../../store/systemSettings'
+import OrgTree, { type OrgDropPosition, type OrgDropState } from '../../components/OrgTree'
+import OrgChartView from '../../components/OrgChartView'
 import config from '../../config'
 import type { User, Role, SSOProvider, OrganizationUnit } from '../../types'
 
@@ -124,16 +129,18 @@ function ResizableTitle({ width, minWidth = 80, onResize, children, style, ...re
 }
 
 const DEFAULT_COLUMN_WIDTHS: Record<string, number> = {
-  id: 70,
-  username: 150,
-  display_name: 150,
+  drag: 38,
+  id: 68,
+  username: 145,
+  display_name: 145,
   email: 180,
-  organization: 180,
-  roles: 220,
-  source: 220,
+  organization: 170,
+  effective_leader: 140,
+  roles: 210,
+  source: 210,
   status: 90,
   totp_enabled: 110,
-  actions: 180,
+  actions: 170,
 }
 
 function findOrganization(items: OrganizationUnit[], id: number | null): OrganizationUnit | null {
@@ -157,6 +164,63 @@ function findOrganizationPath(items: OrganizationUnit[], id: number | null, pare
   return []
 }
 
+function collectSubtreeIDs(unit: OrganizationUnit): Set<number> {
+  const ids = new Set<number>()
+  const visit = (node: OrganizationUnit) => {
+    ids.add(node.id)
+    ;(node.children ?? []).forEach(visit)
+  }
+  visit(unit)
+  return ids
+}
+
+function countOrganizations(items: OrganizationUnit[]): number {
+  return items.reduce((sum, unit) => sum + 1 + countOrganizations(unit.children ?? []), 0)
+}
+
+function computeSubtreeUserCounts(items: OrganizationUnit[]): Map<number, number> {
+  const counts = new Map<number, number>()
+  const visit = (unit: OrganizationUnit): number => {
+    const childSum = (unit.children ?? []).reduce((sum, child) => sum + visit(child), 0)
+    const total = (unit.user_count ?? 0) + childSum
+    counts.set(unit.id, total)
+    return total
+  }
+  items.forEach(visit)
+  return counts
+}
+
+function filterOrganizationTree(
+  items: OrganizationUnit[],
+  query: string,
+): { filtered: OrganizationUnit[]; expandKeys: number[] } {
+  const q = query.trim().toLowerCase()
+  if (!q) return { filtered: items, expandKeys: [] }
+
+  const expandKeys = new Set<number>()
+  const visit = (nodes: OrganizationUnit[]): OrganizationUnit[] => {
+    const result: OrganizationUnit[] = []
+    for (const unit of nodes) {
+      const matchedSelf =
+        unit.name.toLowerCase().includes(q)
+        || (unit.code ?? '').toLowerCase().includes(q)
+      const matchedChildren = visit(unit.children ?? [])
+      if (matchedSelf || matchedChildren.length > 0) {
+        if (matchedChildren.length > 0) {
+          expandKeys.add(unit.id)
+        }
+        result.push({
+          ...unit,
+          children: matchedChildren.length > 0 ? matchedChildren : (matchedSelf ? unit.children : []),
+        })
+      }
+    }
+    return result
+  }
+
+  return { filtered: visit(items), expandKeys: Array.from(expandKeys) }
+}
+
 function organizationName(unit: OrganizationUnit) {
   return unit.code ? `${unit.name} (${unit.code})` : unit.name
 }
@@ -164,28 +228,6 @@ function organizationName(unit: OrganizationUnit) {
 function userName(user?: User | null) {
   if (!user) return ''
   return user.display_name || user.username
-}
-
-function toTreeData(
-  items: OrganizationUnit[],
-  onUserDrop: (unit: OrganizationUnit, event: ReactDragEvent<HTMLSpanElement>) => void,
-): TreeDataNode[] {
-  return items.map((unit) => ({
-    key: unit.id,
-    title: (
-      <span
-        onDragOver={(event) => {
-          if (unit.disabled) return
-          event.preventDefault()
-        }}
-        onDrop={(event) => onUserDrop(unit, event)}
-        style={{ display: 'inline-block', width: '100%' }}
-      >
-        {unit.name}
-      </span>
-    ),
-    children: toTreeData(unit.children ?? [], onUserDrop),
-  }))
 }
 
 function toTreeSelectData(items: OrganizationUnit[], disabledIDs = new Set<number>()): OrganizationTreeSelectNode[] {
@@ -322,11 +364,13 @@ function normalizeExpandedKeys(keys: TreeKey[], items: OrganizationUnit[], selec
 
 export default function UsersPage() {
   const { t } = useTranslation()
+  const { message, modal } = AntdApp.useApp()
   const [users, setUsers] = useState<User[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [tableSearch, setTableSearch] = useState('')
+  const [orgSearch, setOrgSearch] = useState('')
   const [loading, setLoading] = useState(false)
   const [organizationLoading, setOrganizationLoading] = useState(false)
   const [roles, setRoles] = useState<Role[]>([])
@@ -334,8 +378,19 @@ export default function UsersPage() {
   const [organizations, setOrganizations] = useState<OrganizationUnit[]>([])
   const [selectedOrganizationID, setSelectedOrganizationID] = useState<number | null>(null)
   const [expandedOrganizationKeys, setExpandedOrganizationKeys] = useState<TreeKey[]>([])
+  const [viewMode, setViewMode] = useState<'members' | 'chart'>('members')
   const [includeDescendants, setIncludeDescendants] = useState(true)
-  const [draggingUserID, setDraggingUserID] = useState<number | null>(null)
+  const [draggingUser, setDraggingUser] = useState<User | null>(null)
+  const [draggingOrg, setDraggingOrg] = useState<OrganizationUnit | null>(null)
+  const [dropState, setDropState] = useState<OrgDropState | null>(null)
+  const [selectedUserRowKeys, setSelectedUserRowKeys] = useState<ReactKey[]>([])
+  const [batchMoveOpen, setBatchMoveOpen] = useState(false)
+  const [batchMoveTargetID, setBatchMoveTargetID] = useState<number | undefined>(undefined)
+  const [batchMoving, setBatchMoving] = useState(false)
+  const [moveOrgOpen, setMoveOrgOpen] = useState(false)
+  const [movingOrganization, setMovingOrganization] = useState<OrganizationUnit | null>(null)
+  const [moveOrgParentID, setMoveOrgParentID] = useState<number | undefined>(undefined)
+  const [moveOrgSubmitting, setMoveOrgSubmitting] = useState(false)
   const [organizationContextMenu, setOrganizationContextMenu] = useState<{
     open: boolean
     x: number
@@ -351,7 +406,7 @@ export default function UsersPage() {
   const [editingOrganization, setEditingOrganization] = useState<OrganizationUnit | null>(null)
   const [organizationSubmitting, setOrganizationSubmitting] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-  const [resetSubmitting, setResetSubmitting] = useState(false)
+  const [resettingUserId, setResettingUserId] = useState<number | null>(null)
   const [columnWidths, setColumnWidths] = useState(() => ({ ...DEFAULT_COLUMN_WIDTHS }))
   const [form] = Form.useForm<FormValues>()
   const [organizationForm] = Form.useForm<OrganizationFormValues>()
@@ -423,7 +478,11 @@ export default function UsersPage() {
     return organizations.find((unit) => unit.code === 'root')?.id ?? organizations[0]?.id
   }, [organizations])
 
+  const totalOrganizationCount = useMemo(() => countOrganizations(organizations), [organizations])
+  const subtreeUserCounts = useMemo(() => computeSubtreeUserCounts(organizations), [organizations])
+  const allExpandableKeys = useMemo(() => expandableOrganizationKeys(organizations), [organizations])
   const organizationTreeSelectData = useMemo(() => toTreeSelectData(organizations), [organizations])
+
   const selectedOrganization = useMemo(() => {
     return findOrganization(organizations, selectedOrganizationID)
   }, [organizations, selectedOrganizationID])
@@ -432,14 +491,40 @@ export default function UsersPage() {
     return findOrganizationPath(organizations, selectedOrganizationID)
   }, [organizations, selectedOrganizationID])
 
-  const organizationLabel = (unit?: OrganizationUnit | null) => {
-    if (!unit) return ''
-    return organizationName(unit)
-  }
+  const resolveLeader = useCallback((unit?: OrganizationUnit | null): User | null => {
+    if (!unit) return null
+    if (unit.leader_user) return unit.leader_user
+    if (unit.leader_user_id) {
+      return userChoices.find((u) => u.id === unit.leader_user_id) ?? null
+    }
+    return null
+  }, [userChoices])
+
+  const selectedOrganizationLeader = useMemo(
+    () => resolveLeader(selectedOrganization),
+    [resolveLeader, selectedOrganization],
+  )
 
   const parentOrganizationTreeData = useMemo(() => {
     return toParentTreeSelectData(organizations, editingOrganization?.id ?? selectedOrganization?.id ?? null)
   }, [editingOrganization, organizations, selectedOrganization])
+
+  const moveParentTreeData = useMemo(() => {
+    return toParentTreeSelectData(organizations, movingOrganization?.id ?? null)
+  }, [movingOrganization, organizations])
+
+  const { filtered: filteredOrganizations, expandKeys: searchExpandKeys } = useMemo(
+    () => filterOrganizationTree(organizations, orgSearch),
+    [organizations, orgSearch],
+  )
+
+  const effectiveExpandedKeySet = useMemo(() => {
+    const nums = expandedOrganizationKeys.map((k) => Number(k))
+    if (orgSearch.trim()) {
+      return new Set<number>([...nums, ...searchExpandKeys])
+    }
+    return new Set<number>(nums)
+  }, [expandedOrganizationKeys, orgSearch, searchExpandKeys])
 
   const sourceLabel = (source: string) => {
     const normalized = (source || 'local').toLowerCase()
@@ -450,10 +535,6 @@ export default function UsersPage() {
     return (scopes ?? []).map((scope) => `${scope.role?.name ?? scope.role_id}@${scope.organization_unit?.name ?? scope.organization_unit_id}:${scope.include_descendants}`)
   }
 
-  const formRoleScopeLabels = (scopes: FormValues['role_scopes']) => {
-    return normalizeRoleScopes(scopes).map((scope) => `${scope.role_id}@${scope.organization_unit_id}:${scope.include_descendants}`)
-  }
-
   const normalizeRoleScopes = (scopes: FormValues['role_scopes']) => {
     return (scopes ?? [])
       .filter((scope) => scope.role_id && scope.organization_unit_id)
@@ -462,6 +543,10 @@ export default function UsersPage() {
         organization_unit_id: Number(scope.organization_unit_id),
         include_descendants: scope.include_descendants ?? true,
       }))
+  }
+
+  const formRoleScopeLabels = (scopes: FormValues['role_scopes']) => {
+    return normalizeRoleScopes(scopes).map((scope) => `${scope.role_id}@${scope.organization_unit_id}:${scope.include_descendants}`)
   }
 
   const load = useCallback(async (
@@ -495,16 +580,16 @@ export default function UsersPage() {
     } finally {
       setLoading(false)
     }
-  }, [includeDescendants, page, pageSize, selectedOrganizationID, tableSearch])
+  }, [includeDescendants, message, page, pageSize, selectedOrganizationID, tableSearch])
 
   const loadUserChoices = useCallback(async () => {
     const nextUsers: User[] = []
-    let total = Number.POSITIVE_INFINITY
+    let totalCount = Number.POSITIVE_INFINITY
     let pageToken = 0
-    while (nextUsers.length < total) {
+    while (nextUsers.length < totalCount) {
       const res = await usersApi.list({ page_size: config.defaultPageSize, page_token: pageToken })
       nextUsers.push(...(res.users ?? []))
-      total = res.total
+      totalCount = res.total
       pageToken += config.defaultPageSize
     }
     setUserChoices(nextUsers)
@@ -529,35 +614,355 @@ export default function UsersPage() {
     } finally {
       setOrganizationLoading(false)
     }
-  }, [])
+  }, [message])
 
   const loadOrganizations = useCallback(() => {
     return loadOrganizationsForSelection(selectedOrganizationIDRef.current)
   }, [loadOrganizationsForSelection])
 
-  const handleUserDropToOrganization = useCallback(async (unit: OrganizationUnit, event: ReactDragEvent<HTMLSpanElement>) => {
+  const selectOrganization = useCallback((orgID: number) => {
+    selectedOrganizationIDRef.current = orgID
+    setSelectedOrganizationID(orgID)
+    setExpandedOrganizationKeys((keys) => normalizeExpandedKeys(keys, organizations, orgID))
+    setSelectedUserRowKeys([])
+    setPage(1)
+  }, [organizations])
+
+  const openCreateOrganization = useCallback((parentID?: number) => {
+    setOrganizationMode('create')
+    setEditingOrganization(null)
+    organizationForm.resetFields()
+    organizationForm.setFieldsValue({
+      parent_id: parentID ?? selectedOrganizationIDRef.current ?? undefined,
+      leader_user_id: undefined,
+      disabled: false,
+      sort_order: 0,
+    })
+    setOrganizationModalOpen(true)
+  }, [organizationForm])
+
+  const openEditOrganization = useCallback((organization: OrganizationUnit) => {
+    setSelectedOrganizationID(organization.id)
+    setOrganizationMode('edit')
+    setEditingOrganization(organization)
+    organizationForm.setFieldsValue({
+      parent_id: organization.parent_id || undefined,
+      leader_user_id: organization.leader_user_id || undefined,
+      name: organization.name,
+      code: organization.code,
+      description: organization.description,
+      sort_order: organization.sort_order,
+      disabled: organization.disabled,
+    })
+    setOrganizationModalOpen(true)
+  }, [organizationForm])
+
+  const openMoveOrganization = useCallback((organization: OrganizationUnit) => {
+    if (organization.system) return
+    setMovingOrganization(organization)
+    setMoveOrgParentID(organization.parent_id || undefined)
+    setMoveOrgOpen(true)
+  }, [])
+
+  const handleOrganizationDelete = useCallback(async (target = selectedOrganization) => {
+    if (!target) return
+    try {
+      await organizationsApi.delete(target.id)
+      message.success(t('common.success'))
+      const fallbackID = rootOrganizationID ?? null
+      selectedOrganizationIDRef.current = fallbackID
+      setSelectedOrganizationID(fallbackID)
+      setSelectedUserRowKeys([])
+      await loadOrganizationsForSelection(fallbackID)
+      await load(1, tableSearch, fallbackID)
+    } catch (err) {
+      message.error(apiError(err))
+    }
+  }, [load, loadOrganizationsForSelection, message, rootOrganizationID, selectedOrganization, t, tableSearch])
+
+  const confirmDeleteOrganization = useCallback((organization: OrganizationUnit) => {
+    if (organization.system) return
+    modal.confirm({
+      title: t('organizations.deleteConfirm', { name: organization.name }),
+      okText: t('common.delete'),
+      okButtonProps: { danger: true },
+      cancelText: t('common.cancel'),
+      onOk: () => handleOrganizationDelete(organization),
+    })
+  }, [handleOrganizationDelete, modal, t])
+
+  const validateOrgDrop = useCallback((
+    source: OrganizationUnit | null,
+    target: OrganizationUnit,
+    position: OrgDropPosition,
+  ): { valid: boolean; reason?: 'disabled' | 'invalid' } => {
+    if (!source || source.system || !source.parent_id) return { valid: false, reason: 'invalid' }
+    if (source.id === target.id) return { valid: false, reason: 'invalid' }
+    const forbidden = collectSubtreeIDs(source)
+    if (forbidden.has(target.id)) return { valid: false, reason: 'invalid' }
+
+    if (position === 'inside') {
+      if (target.disabled) return { valid: false, reason: 'disabled' }
+      if (source.parent_id === target.id) return { valid: false, reason: 'invalid' }
+      return { valid: true }
+    }
+
+    // Sibling reorder ('before' | 'after') requires target to have a valid non-root parent
+    if (target.system || !target.parent_id) return { valid: false, reason: 'invalid' }
+    const targetParent = findOrganization(organizations, target.parent_id)
+    if (!targetParent) return { valid: false, reason: 'invalid' }
+    if (targetParent.disabled) return { valid: false, reason: 'disabled' }
+    if (forbidden.has(targetParent.id)) return { valid: false, reason: 'invalid' }
+    return { valid: true }
+  }, [organizations])
+
+  const moveOrganizationByDrag = useCallback(async (
+    source: OrganizationUnit,
+    target: OrganizationUnit,
+    position: OrgDropPosition,
+  ) => {
+    const check = validateOrgDrop(source, target, position)
+    if (!check.valid) return
+
+    const carriedCount = subtreeUserCounts.get(source.id) ?? source.user_count ?? 0
+    setOrganizationLoading(true)
+    try {
+      if (position === 'inside') {
+        const existingChildren = target.children ?? []
+        const maxSort = existingChildren.reduce((m, c) => Math.max(m, c.sort_order ?? 0), 0)
+        await organizationsApi.update(source.id, {
+          parent_id: target.id,
+          name: source.name,
+          code: source.code,
+          description: source.description,
+          sort_order: maxSort + 10,
+          disabled: source.disabled,
+          leader_user_id: source.leader_user_id || undefined,
+        })
+        message.success(t('organizations.orgMovedWithMembers', {
+          name: source.name,
+          target: target.name,
+          count: carriedCount,
+        }))
+      } else {
+        const targetParent = findOrganization(organizations, target.parent_id)
+        if (!targetParent) return
+        const siblings = (targetParent.children ?? []).filter((u) => u.id !== source.id)
+        const targetIdx = siblings.findIndex((u) => u.id === target.id)
+        const insertIdx = position === 'before' ? Math.max(0, targetIdx) : targetIdx + 1
+        const nextOrder = [...siblings.slice(0, insertIdx), source, ...siblings.slice(insertIdx)]
+
+        const updates = nextOrder
+          .map((unit, idx) => ({ unit, sortOrder: (idx + 1) * 10 }))
+          .filter(({ unit, sortOrder }) =>
+            unit.id === source.id || (unit.sort_order ?? 0) !== sortOrder,
+          )
+
+        await Promise.all(updates.map(({ unit, sortOrder }) =>
+          organizationsApi.update(unit.id, {
+            parent_id: unit.id === source.id ? targetParent.id : (unit.parent_id || undefined),
+            name: unit.name,
+            code: unit.code,
+            description: unit.description,
+            sort_order: sortOrder,
+            disabled: unit.disabled,
+            leader_user_id: unit.leader_user_id || undefined,
+          }),
+        ))
+
+        if (source.parent_id !== targetParent.id) {
+          message.success(t('organizations.orgMovedWithMembers', {
+            name: source.name,
+            target: targetParent.name,
+            count: carriedCount,
+          }))
+        } else {
+          message.success(t('organizations.orgReorderedWithMembers', {
+            name: source.name,
+            count: carriedCount,
+          }))
+        }
+      }
+
+      selectedOrganizationIDRef.current = source.id
+      setSelectedOrganizationID(source.id)
+      setSelectedUserRowKeys([])
+      setPage(1)
+      await loadOrganizationsForSelection(source.id)
+      await load(1, tableSearch, source.id, includeDescendants)
+      loadUserChoices().catch(() => {})
+    } catch (err) {
+      message.error(apiError(err))
+    } finally {
+      setOrganizationLoading(false)
+    }
+  }, [
+    includeDescendants,
+    load,
+    loadOrganizationsForSelection,
+    loadUserChoices,
+    message,
+    organizations,
+    subtreeUserCounts,
+    t,
+    tableSearch,
+    validateOrgDrop,
+  ])
+
+  const handleOrgDragStart = useCallback((unit: OrganizationUnit, event: ReactDragEvent<HTMLDivElement>) => {
+    if (unit.system || !unit.parent_id) return
+    setDraggingUser(null)
+    setDraggingOrg(unit)
+    setDropState(null)
+    event.dataTransfer.setData('application/x-temperate-org', String(unit.id))
+    event.dataTransfer.setData('text/plain', `org:${unit.id}`)
+    event.dataTransfer.effectAllowed = 'move'
+  }, [])
+
+  const handleOrgDragEnd = useCallback(() => {
+    setDraggingOrg(null)
+    setDropState(null)
+  }, [])
+
+  const handleDragOverOrganization = useCallback((unit: OrganizationUnit, event: ReactDragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+
+    if (draggingOrg) {
+      const rect = event.currentTarget.getBoundingClientRect()
+      const ratio = rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5
+      let position: OrgDropPosition = 'inside'
+      if (!unit.system && unit.parent_id > 0) {
+        if (ratio < 0.25) position = 'before'
+        else if (ratio > 0.75) position = 'after'
+      }
+      const check = validateOrgDrop(draggingOrg, unit, position)
+      event.dataTransfer.dropEffect = check.valid ? 'move' : 'none'
+      setDropState((prev) =>
+        prev?.targetID === unit.id && prev.position === position && prev.valid === check.valid
+          ? prev
+          : { targetID: unit.id, position, valid: check.valid, reason: check.reason },
+      )
+      return
+    }
+
+    // Dragging a user row from the table
+    const valid = !unit.disabled
+    event.dataTransfer.dropEffect = valid ? 'move' : 'none'
+    setDropState((prev) =>
+      prev?.targetID === unit.id && prev.position === 'inside' && prev.valid === valid
+        ? prev
+        : { targetID: unit.id, position: 'inside', valid, reason: valid ? undefined : 'disabled' },
+    )
+  }, [draggingOrg, validateOrgDrop])
+
+  const handleDragLeaveOrganization = useCallback((unit: OrganizationUnit) => {
+    setDropState((current) => (current?.targetID === unit.id ? null : current))
+  }, [])
+
+  const handleDropToOrganization = useCallback(async (unit: OrganizationUnit, event: ReactDragEvent<HTMLDivElement>) => {
     event.preventDefault()
     event.stopPropagation()
-    if (unit.disabled) return
-    const userID = Number(event.dataTransfer.getData('text/plain') || draggingUserID)
+
+    const currentDrop = dropState
+    setDropState(null)
+
+    const orgData = event.dataTransfer.getData('application/x-temperate-org')
+    const sourceOrg = draggingOrg ?? (orgData ? findOrganization(organizations, Number(orgData)) : null)
+    if (sourceOrg) {
+      const pos: OrgDropPosition = currentDrop?.targetID === unit.id ? currentDrop.position : 'inside'
+      setDraggingOrg(null)
+      await moveOrganizationByDrag(sourceOrg, unit, pos)
+      return
+    }
+
+    if (unit.disabled) {
+      setDraggingUser(null)
+      return
+    }
+    const rawUserID = event.dataTransfer.getData('application/x-temperate-user') || event.dataTransfer.getData('text/plain')
+    const userID = rawUserID && !rawUserID.startsWith('org:') ? Number(rawUserID) : draggingUser?.id
     if (!userID) return
     try {
       await usersApi.assignOrganization(userID, unit.id)
       message.success(t('common.success'))
+      selectedOrganizationIDRef.current = unit.id
       setSelectedOrganizationID(unit.id)
+      setSelectedUserRowKeys([])
       setPage(1)
       await loadOrganizationsForSelection(unit.id)
       await load(1, tableSearch, unit.id)
     } catch (err) {
       message.error(apiError(err))
     } finally {
-      setDraggingUserID(null)
+      setDraggingUser(null)
     }
-  }, [draggingUserID, load, loadOrganizationsForSelection, t, tableSearch])
+  }, [
+    draggingOrg,
+    draggingUser,
+    dropState,
+    load,
+    loadOrganizationsForSelection,
+    message,
+    moveOrganizationByDrag,
+    organizations,
+    t,
+    tableSearch,
+  ])
 
-  const treeData = useMemo(() => {
-    return toTreeData(organizations, handleUserDropToOrganization)
-  }, [handleUserDropToOrganization, organizations])
+  const canDropOrgInside = useCallback(
+    (target: OrganizationUnit) => validateOrgDrop(draggingOrg, target, 'inside'),
+    [draggingOrg, validateOrgDrop],
+  )
+
+  const handleChartDropInside = useCallback(async (target: OrganizationUnit, event: ReactDragEvent<HTMLDivElement>) => {
+    const orgData = event.dataTransfer.getData('application/x-temperate-org')
+    const sourceOrg = draggingOrg ?? (orgData ? findOrganization(organizations, Number(orgData)) : null)
+    setDraggingOrg(null)
+    setDropState(null)
+    if (!sourceOrg) return
+    await moveOrganizationByDrag(sourceOrg, target, 'inside')
+  }, [draggingOrg, moveOrganizationByDrag, organizations])
+
+  const buildNodeMenuItems = useCallback((unit: OrganizationUnit): MenuProps['items'] => [
+    {
+      key: 'create-child',
+      icon: <PlusOutlined />,
+      label: t('organizations.createChild'),
+    },
+    {
+      key: 'edit',
+      icon: <EditOutlined />,
+      label: t('common.edit'),
+    },
+    {
+      key: 'move-parent',
+      icon: <SwapOutlined />,
+      label: t('organizations.moveParent'),
+      disabled: unit.system,
+    },
+    { type: 'divider' },
+    {
+      key: 'delete',
+      icon: <DeleteOutlined />,
+      label: t('common.delete'),
+      danger: true,
+      disabled: unit.system,
+    },
+  ], [t])
+
+  const handleNodeAction = useCallback((unit: OrganizationUnit, key: string) => {
+    if (key === 'create-child') openCreateOrganization(unit.id)
+    else if (key === 'edit') openEditOrganization(unit)
+    else if (key === 'move-parent') openMoveOrganization(unit)
+    else if (key === 'delete') confirmDeleteOrganization(unit)
+  }, [confirmDeleteOrganization, openCreateOrganization, openEditOrganization, openMoveOrganization])
+
+  const handleToggleTreeExpand = useCallback((id: number) => {
+    setExpandedOrganizationKeys((prev) => {
+      const exists = prev.some((k) => Number(k) === id)
+      return exists ? prev.filter((k) => Number(k) !== id) : [...prev, id]
+    })
+  }, [])
 
   const handleSearch = (value: string) => {
     if (debounceRef.current) clearTimeout(debounceRef.current)
@@ -569,11 +974,11 @@ export default function UsersPage() {
 
   useEffect(() => { load() }, [load])
   useEffect(() => {
-    rolesApi.list({ page_size: 100 }).then((r) => setRoles(r.roles))
+    rolesApi.list({ page_size: 100 }).then((r) => setRoles(r.roles)).catch(() => setRoles([]))
     ssoApi.list(true).then(setSsoProviders).catch(() => setSsoProviders([]))
     loadOrganizations()
     loadUserChoices().catch((err) => message.error(apiError(err)))
-  }, [loadOrganizations, loadUserChoices])
+  }, [loadOrganizations, loadUserChoices, message])
 
   const openCreate = () => {
     setMode('create')
@@ -669,6 +1074,7 @@ export default function UsersPage() {
       setModalOpen(false)
       load()
       loadOrganizations()
+      loadUserChoices().catch(() => {})
     } catch (err) {
       message.error(apiError(err))
     } finally {
@@ -680,24 +1086,13 @@ export default function UsersPage() {
     try {
       await usersApi.delete(id)
       message.success(t('common.success'))
+      setSelectedUserRowKeys((keys) => keys.filter((k) => Number(k) !== id))
       load()
-      loadUserChoices()
+      loadOrganizations()
+      loadUserChoices().catch(() => {})
     } catch (err) {
       message.error(apiError(err))
     }
-  }
-
-  const openCreateOrganization = (parentID?: number) => {
-    setOrganizationMode('create')
-    setEditingOrganization(null)
-    organizationForm.resetFields()
-    organizationForm.setFieldsValue({
-      parent_id: parentID ?? selectedOrganizationID ?? undefined,
-      leader_user_id: undefined,
-      disabled: false,
-      sort_order: 0,
-    })
-    setOrganizationModalOpen(true)
   }
 
   const closeOrganizationModal = () => {
@@ -722,8 +1117,11 @@ export default function UsersPage() {
         const updated = await organizationsApi.update(editingOrganization.id, values)
         nextSelectedID = editingOrganization.id
         setEditingOrganization(updated)
-        setOrganizations((current) => mergeOrganizationIntoTree(current, updated))
-        setExpandedOrganizationKeys((keys) => normalizeExpandedKeys(keys, organizations, nextSelectedID))
+        setOrganizations((current) => {
+          const nextTree = mergeOrganizationIntoTree(current, updated)
+          setExpandedOrganizationKeys((keys) => normalizeExpandedKeys(keys, nextTree, nextSelectedID))
+          return nextTree
+        })
       }
       message.success(t('common.success'))
       closeOrganizationModal()
@@ -738,17 +1136,57 @@ export default function UsersPage() {
     }
   }
 
-  const handleOrganizationDelete = async (target = selectedOrganization) => {
-    if (!target) return
+  const handleMoveOrganizationSubmit = async () => {
+    if (!movingOrganization) return
+    setMoveOrgSubmitting(true)
     try {
-      await organizationsApi.delete(target.id)
+      await organizationsApi.update(movingOrganization.id, {
+        parent_id: moveOrgParentID,
+        name: movingOrganization.name,
+        code: movingOrganization.code,
+        description: movingOrganization.description,
+        sort_order: movingOrganization.sort_order,
+        disabled: movingOrganization.disabled,
+        leader_user_id: movingOrganization.leader_user_id || undefined,
+      })
       message.success(t('common.success'))
-      selectedOrganizationIDRef.current = rootOrganizationID ?? null
-      setSelectedOrganizationID(rootOrganizationID ?? null)
-      await loadOrganizationsForSelection(rootOrganizationID ?? null)
-      await load(1, search, rootOrganizationID ?? null)
+      const movedID = movingOrganization.id
+      setMoveOrgOpen(false)
+      setMovingOrganization(null)
+      selectedOrganizationIDRef.current = movedID
+      setSelectedOrganizationID(movedID)
+      await loadOrganizationsForSelection(movedID)
+      await load(1, tableSearch, movedID)
     } catch (err) {
       message.error(apiError(err))
+    } finally {
+      setMoveOrgSubmitting(false)
+    }
+  }
+
+  const handleBatchMoveUsers = async () => {
+    if (!batchMoveTargetID || selectedUserRowKeys.length === 0) return
+    setBatchMoving(true)
+    try {
+      const results = await Promise.allSettled(
+        selectedUserRowKeys.map((key) => usersApi.assignOrganization(Number(key), batchMoveTargetID)),
+      )
+      const ok = results.filter((r) => r.status === 'fulfilled').length
+      const failed = results.length - ok
+      if (failed === 0) {
+        message.success(t('organizations.batchMoveSuccess', { count: ok }))
+      } else {
+        message.warning(t('organizations.batchMovePartial', { success: ok, failed }))
+      }
+      setBatchMoveOpen(false)
+      setSelectedUserRowKeys([])
+      selectedOrganizationIDRef.current = batchMoveTargetID
+      setSelectedOrganizationID(batchMoveTargetID)
+      setPage(1)
+      await loadOrganizationsForSelection(batchMoveTargetID)
+      await load(1, tableSearch, batchMoveTargetID)
+    } finally {
+      setBatchMoving(false)
     }
   }
 
@@ -758,65 +1196,45 @@ export default function UsersPage() {
       icon: <PlusOutlined />,
       label: t('organizations.create'),
     },
-    {
-      key: 'create-child',
-      icon: <PlusOutlined />,
-      label: t('organizations.createChild'),
-    },
-    {
-      key: 'edit',
-      icon: <EditOutlined />,
-      label: t('common.edit'),
-    },
-    { type: 'divider' },
-    {
-      key: 'delete',
-      icon: <DeleteOutlined />,
-      label: t('common.delete'),
-      danger: true,
-      disabled: !!findOrganization(organizations, organizationContextMenu.organizationID)?.system,
-    },
+    ...(organizationContextMenu.organizationID
+      ? [
+          {
+            key: 'create-child',
+            icon: <PlusOutlined />,
+            label: t('organizations.createChild'),
+          },
+          {
+            key: 'edit',
+            icon: <EditOutlined />,
+            label: t('common.edit'),
+          },
+          {
+            key: 'move-parent',
+            icon: <SwapOutlined />,
+            label: t('organizations.moveParent'),
+            disabled: !!findOrganization(organizations, organizationContextMenu.organizationID)?.system,
+          },
+          { type: 'divider' as const },
+          {
+            key: 'delete',
+            icon: <DeleteOutlined />,
+            label: t('common.delete'),
+            danger: true,
+            disabled: !!findOrganization(organizations, organizationContextMenu.organizationID)?.system,
+          },
+        ]
+      : []),
   ]
 
   const handleOrganizationContextMenuClick: MenuProps['onClick'] = ({ key }) => {
     const organization = findOrganization(organizations, organizationContextMenu.organizationID)
+    setOrganizationContextMenu((current) => ({ ...current, open: false }))
     if (key === 'create-root') {
       openCreateOrganization()
-      setOrganizationContextMenu((current) => ({ ...current, open: false }))
       return
     }
-    if (!organization) {
-      setOrganizationContextMenu((current) => ({ ...current, open: false }))
-      return
-    }
-    if (key === 'create-child') {
-      openCreateOrganization(organization.id)
-    }
-    if (key === 'edit') {
-      setSelectedOrganizationID(organization.id)
-      setOrganizationMode('edit')
-      setEditingOrganization(organization)
-      organizationForm.setFieldsValue({
-        parent_id: organization.parent_id || undefined,
-        leader_user_id: organization.leader_user_id || undefined,
-        name: organization.name,
-        code: organization.code,
-        description: organization.description,
-        sort_order: organization.sort_order,
-        disabled: organization.disabled,
-      })
-      setOrganizationModalOpen(true)
-    }
-    if (key === 'delete' && !organization.system) {
-      Modal.confirm({
-        title: t('organizations.deleteConfirm', { name: organization.name }),
-        okText: t('common.delete'),
-        okButtonProps: { danger: true },
-        cancelText: t('common.cancel'),
-        onOk: () => handleOrganizationDelete(organization),
-      })
-    }
-    setOrganizationContextMenu((current) => ({ ...current, open: false }))
+    if (!organization) return
+    handleNodeAction(organization, key)
   }
 
   const handleAdminReset2FA = async (user: User) => {
@@ -830,11 +1248,11 @@ export default function UsersPage() {
   }
 
   const handleResetPassword = async (user: User) => {
-    setResetSubmitting(true)
+    setResettingUserId(user.id)
     try {
       const result = await usersApi.resetPassword(user.id)
       message.success(t('users.resetPasswordSuccess'))
-      Modal.success({
+      modal.success({
         title: t('users.resetPasswordResultTitle', { name: user.username }),
         content: (
           <Typography.Paragraph copyable style={{ marginBottom: 0, marginTop: 12 }}>
@@ -846,12 +1264,12 @@ export default function UsersPage() {
     } catch (err) {
       message.error(apiError(err))
     } finally {
-      setResetSubmitting(false)
+      setResettingUserId(null)
     }
   }
 
   const handleDeleteAuthSource = (user: User, source: string) => {
-    Modal.confirm({
+    modal.confirm({
       title: t('users.deleteSourceConfirm', { name: user.username, source: sourceLabel(source) }),
       okText: t('common.delete'),
       okButtonProps: { danger: true },
@@ -873,21 +1291,32 @@ export default function UsersPage() {
   }
 
   const baseColumns: UserColumn[] = [
+    {
+      key: 'drag',
+      title: '',
+      minWidth: 36,
+      align: 'center',
+      render: () => (
+        <Tooltip title={t('organizations.dragHandleTip')}>
+          <HolderOutlined style={{ cursor: 'grab', opacity: 0.45 }} />
+        </Tooltip>
+      ),
+    },
     { key: 'id', title: t('common.id'), dataIndex: 'id', minWidth: 60 },
     { key: 'username', title: t('users.username'), dataIndex: 'username', ellipsis: true, minWidth: 120 },
     { key: 'display_name', title: t('users.displayName'), dataIndex: 'display_name', ellipsis: true, minWidth: 120,
       render: (v) => v || <Typography.Text type="secondary">—</Typography.Text> },
     { key: 'email', title: t('users.email'), dataIndex: 'email', ellipsis: true, minWidth: 140,
       render: (v) => v || <Typography.Text type="secondary">—</Typography.Text> },
-    { key: 'organization', title: t('users.organization'), dataIndex: 'organization_unit', ellipsis: true, minWidth: 150,
+    { key: 'organization', title: t('users.organization'), dataIndex: 'organization_unit', ellipsis: true, minWidth: 140,
       render: (org: OrganizationUnit | undefined, record) => org?.name || organizationOptions.find((option) => option.value === record.organization_unit_id)?.label || <Typography.Text type="secondary">—</Typography.Text> },
-    { key: 'effective_leader', title: t('users.effectiveLeader'), dataIndex: 'effective_leader_user', ellipsis: true, minWidth: 150,
+    { key: 'effective_leader', title: t('users.effectiveLeader'), dataIndex: 'effective_leader_user', ellipsis: true, minWidth: 130,
       render: (leader: User | undefined) => userName(leader) || <Typography.Text type="secondary">—</Typography.Text> },
     {
       key: 'roles',
       title: t('users.roles'),
       dataIndex: 'roles',
-      minWidth: 160,
+      minWidth: 150,
       render: (roleList: Role[] | undefined) => (
         <Space wrap size={4}>
           {(roleList ?? []).filter((r) => r.name !== '_effective').map((r) => (
@@ -899,7 +1328,7 @@ export default function UsersPage() {
     {
       key: 'source',
       title: t('users.source'),
-      minWidth: 170,
+      minWidth: 160,
       render: (_: unknown, record: User) => {
         const colorMap: Record<string, string> = { local: 'default', ldap: 'cyan', oidc: 'geekblue', saml1: 'purple', saml2: 'purple' }
         const sources = record.auth_sources?.length ? record.auth_sources : [record.source || 'local']
@@ -944,7 +1373,7 @@ export default function UsersPage() {
       key: 'status',
       title: t('users.status'),
       dataIndex: 'disabled',
-      minWidth: 90,
+      minWidth: 86,
       render: (disabled: boolean) => (
         <Tag color={disabled ? 'error' : 'success'}>
           {disabled ? t('common.disabled') : t('common.enabled')}
@@ -965,22 +1394,25 @@ export default function UsersPage() {
     {
       key: 'actions',
       title: t('common.actions'),
-      minWidth: totpSystemEnabled ? 200 : 160,
+      minWidth: totpSystemEnabled ? 190 : 150,
       render: (_: unknown, record: User) => (
-        <Space>
-          <Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
+        <Space size={4}>
+          <Tooltip title={t('users.editUser')}>
+            <Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
+          </Tooltip>
           {(record.source || 'local') === 'local' && (
             <Popconfirm
               title={t('users.resetPasswordConfirm', { name: record.username })}
               onConfirm={() => handleResetPassword(record)}
             >
-              <Button
-                type="text"
-                size="small"
-                icon={<KeyOutlined />}
-                title={t('users.resetPassword')}
-                loading={resetSubmitting}
-              />
+              <Tooltip title={t('users.resetPassword')}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<KeyOutlined />}
+                  loading={resettingUserId === record.id}
+                />
+              </Tooltip>
             </Popconfirm>
           )}
           {totpSystemEnabled && record.totp_enabled && (
@@ -988,7 +1420,9 @@ export default function UsersPage() {
               title={t('twoFactor.adminResetConfirm', { name: record.username })}
               onConfirm={() => handleAdminReset2FA(record)}
             >
-              <Button type="text" size="small" icon={<SafetyCertificateOutlined />} title={t('twoFactor.adminReset')} />
+              <Tooltip title={t('twoFactor.adminReset')}>
+                <Button type="text" size="small" icon={<SafetyCertificateOutlined />} />
+              </Tooltip>
             </Popconfirm>
           )}
           <Popconfirm
@@ -996,7 +1430,9 @@ export default function UsersPage() {
             onConfirm={() => handleDelete(record.id)}
             disabled={record.system}
           >
-            <Button type="text" size="small" danger icon={<DeleteOutlined />} disabled={record.system} />
+            <Tooltip title={t('common.delete')}>
+              <Button type="text" size="small" danger icon={<DeleteOutlined />} disabled={record.system} />
+            </Tooltip>
           </Popconfirm>
         </Space>
       ),
@@ -1009,7 +1445,7 @@ export default function UsersPage() {
     return {
       ...column,
       width,
-      onHeaderCell: () => ({
+      onHeaderCell: column.key === 'drag' ? undefined : () => ({
         width,
         minWidth,
         onResize: (nextWidth: number) => handleResizeColumn(column.key, nextWidth),
@@ -1019,24 +1455,28 @@ export default function UsersPage() {
 
   const tableScrollX = baseColumns.reduce((sum, column) => {
     return sum + (columnWidths[column.key] ?? DEFAULT_COLUMN_WIDTHS[column.key] ?? 120)
-  }, 0)
+  }, 48)
+
+  const allExpanded = allExpandableKeys.length > 0 && allExpandableKeys.every((k) => expandedOrganizationKeys.includes(k))
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <Typography.Title level={4} style={{ margin: 0 }}>{t('users.title')}</Typography.Title>
-        <Space>
-          <Button icon={<ReloadOutlined />} onClick={() => { loadOrganizations(); load() }}>{t('common.refresh')}</Button>
+    <div className="admin-page">
+      <div className="admin-page-header">
+        <Typography.Title level={4} className="admin-page-title">{t('users.title')}</Typography.Title>
+        <Space wrap>
+          <Button icon={<ReloadOutlined />} onClick={() => { loadOrganizations(); load() }}>
+            {t('common.refresh')}
+          </Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
             {t('users.createUser')}
           </Button>
         </Space>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 330px) minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
+      <div className="admin-users-split">
+        {/* ── LEFT: ORGANIZATION ARCHITECTURE PANE ── */}
         <section
-          className="glass temperate-org-tree-pane"
-          style={{ minHeight: 560, padding: 8, borderRadius: 8 }}
+          className="glass org-pane temperate-org-tree-pane"
           onContextMenu={(event) => {
             if (event.target !== event.currentTarget) return
             event.preventDefault()
@@ -1048,113 +1488,381 @@ export default function UsersPage() {
             })
           }}
         >
-          <Tree
-            className="temperate-org-tree"
-            blockNode
-            expandedKeys={expandedOrganizationKeys}
-            onExpand={(keys) => setExpandedOrganizationKeys([...keys])}
-            selectedKeys={selectedOrganizationID ? [selectedOrganizationID] : []}
-            treeData={treeData}
-            onRightClick={({ event, node }) => {
-              const organizationID = Number(node.key)
-              if (!organizationID) return
+          <div className="org-pane-header">
+            <Space size={6}>
+              <ApartmentOutlined style={{ color: 'var(--ant-color-primary, var(--glass-accent))' }} />
+              <Typography.Text strong>{t('organizations.title')}</Typography.Text>
+              <Tag style={{ margin: 0, fontSize: 11 }}>{t('organizations.unitCount', { count: totalOrganizationCount })}</Tag>
+            </Space>
+            <Space size={2}>
+              <Tooltip title={allExpanded ? t('organizations.collapseAll') : t('organizations.expandAll')}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={allExpanded ? <VerticalAlignMiddleOutlined /> : <ColumnHeightOutlined />}
+                  onClick={() => {
+                    if (allExpanded) {
+                      setExpandedOrganizationKeys(mandatoryExpandedKeys(organizations, selectedOrganizationID))
+                    } else {
+                      setExpandedOrganizationKeys(allExpandableKeys)
+                    }
+                  }}
+                />
+              </Tooltip>
+              <Tooltip title={t('organizations.create')}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<PlusOutlined />}
+                  onClick={() => openCreateOrganization(selectedOrganizationID ?? undefined)}
+                />
+              </Tooltip>
+            </Space>
+          </div>
+
+          <div className="org-pane-search">
+            <Input
+              size="small"
+              allowClear
+              prefix={<SearchOutlined style={{ color: 'var(--ant-color-text-quaternary)' }} />}
+              placeholder={t('organizations.searchPlaceholder')}
+              value={orgSearch}
+              onChange={(e) => setOrgSearch(e.target.value)}
+            />
+          </div>
+
+          {draggingUser && (
+            <div className="org-pane-drag-banner">
+              {t('organizations.dragHint', { name: userName(draggingUser) })}
+            </div>
+          )}
+
+          {draggingOrg && (
+            <div className="org-pane-drag-banner">
+              {t('organizations.dragOrgHint', {
+                name: draggingOrg.name,
+                count: subtreeUserCounts.get(draggingOrg.id) ?? draggingOrg.user_count ?? 0,
+              })}
+            </div>
+          )}
+
+          <div
+            className="org-pane-body"
+            onContextMenu={(event) => {
+              if (event.target !== event.currentTarget) return
               event.preventDefault()
-              selectedOrganizationIDRef.current = organizationID
-              setSelectedOrganizationID(organizationID)
               setOrganizationContextMenu({
                 open: true,
                 x: event.clientX,
                 y: event.clientY,
-                organizationID,
+                organizationID: null,
               })
             }}
-            onSelect={(keys) => {
-              const next = Number(keys[0])
-              if (next) {
-                selectedOrganizationIDRef.current = next
-                setSelectedOrganizationID(next)
-                setExpandedOrganizationKeys((keys) => normalizeExpandedKeys(keys, organizations, next))
-                setPage(1)
-              }
-            }}
-          />
+          >
+            <OrgTree
+              organizations={filteredOrganizations}
+              selectedID={selectedOrganizationID}
+              expandedKeys={effectiveExpandedKeySet}
+              searchQuery={orgSearch}
+              draggingOrgID={draggingOrg?.id ?? null}
+              dropState={dropState}
+              subtreeCounts={subtreeUserCounts}
+              onSelect={(unit) => selectOrganization(unit.id)}
+              onToggleExpand={handleToggleTreeExpand}
+              onContextMenu={(unit, event) => {
+                selectedOrganizationIDRef.current = unit.id
+                setSelectedOrganizationID(unit.id)
+                setOrganizationContextMenu({
+                  open: true,
+                  x: event.clientX,
+                  y: event.clientY,
+                  organizationID: unit.id,
+                })
+              }}
+              onOrgDragStart={handleOrgDragStart}
+              onOrgDragEnd={handleOrgDragEnd}
+              onDragOver={handleDragOverOrganization}
+              onDragLeave={handleDragLeaveOrganization}
+              onDrop={handleDropToOrganization}
+              buildMenuItems={buildNodeMenuItems}
+              onNodeAction={handleNodeAction}
+            />
+          </div>
+
+          <div className="org-pane-footer">
+            {t('organizations.treeHint')}
+          </div>
         </section>
 
+        {/* ── RIGHT: SELECTED ORG CONTEXT + MEMBERS / ORG CHART ── */}
         <section style={{ minWidth: 0 }}>
-          <div className="glass" style={{ padding: 12, borderRadius: 8, marginBottom: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <Space wrap>
-                <Typography.Text strong>
-                  {selectedOrganization ? organizationLabel(selectedOrganization) : t('organizations.noSelection')}
+          <div className="glass org-summary-card">
+            <div className="org-summary-top">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+                {/* Clickable hierarchy breadcrumb */}
+                {selectedOrganizationPath.length > 0 && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 12 }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      {t('organizations.hierarchyPath')}:
+                    </Typography.Text>
+                    {selectedOrganizationPath.map((unit, idx) => (
+                      <span key={unit.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        {idx > 0 && <Typography.Text type="secondary">/</Typography.Text>}
+                        {idx === selectedOrganizationPath.length - 1 ? (
+                          <Typography.Text strong style={{ fontSize: 12 }}>{unit.name}</Typography.Text>
+                        ) : (
+                          <button
+                            type="button"
+                            className="org-breadcrumb-btn"
+                            onClick={() => selectOrganization(unit.id)}
+                          >
+                            {unit.name}
+                          </button>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <Space wrap size={8} align="center">
+                  <Typography.Title level={5} style={{ margin: 0 }}>
+                    {selectedOrganization ? selectedOrganization.name : t('organizations.noSelection')}
+                  </Typography.Title>
+                  {selectedOrganization?.code && (
+                    <Tag style={{ margin: 0 }}>{selectedOrganization.code}</Tag>
+                  )}
+                  {selectedOrganization && (
+                    <Tag color={selectedOrganization.disabled ? 'error' : 'success'} style={{ margin: 0 }}>
+                      {selectedOrganization.disabled ? t('common.disabled') : t('common.enabled')}
+                    </Tag>
+                  )}
+                  {selectedOrganization?.system && (
+                    <Tag color="blue" style={{ margin: 0 }}>{t('common.system')}</Tag>
+                  )}
+                </Space>
+              </div>
+
+              {selectedOrganization && (
+                <Space wrap size={6}>
+                  <Button
+                    size="small"
+                    icon={<PlusOutlined />}
+                    onClick={() => openCreateOrganization(selectedOrganization.id)}
+                  >
+                    {t('organizations.createChild')}
+                  </Button>
+                  <Button
+                    size="small"
+                    icon={<EditOutlined />}
+                    onClick={() => openEditOrganization(selectedOrganization)}
+                  >
+                    {t('common.edit')}
+                  </Button>
+                  {!selectedOrganization.system && (
+                    <>
+                      <Tooltip title={t('organizations.moveParent')}>
+                        <Button
+                          size="small"
+                          icon={<SwapOutlined />}
+                          onClick={() => openMoveOrganization(selectedOrganization)}
+                        />
+                      </Tooltip>
+                      <Tooltip title={t('common.delete')}>
+                        <Button
+                          size="small"
+                          danger
+                          icon={<DeleteOutlined />}
+                          onClick={() => confirmDeleteOrganization(selectedOrganization)}
+                        />
+                      </Tooltip>
+                    </>
+                  )}
+                </Space>
+              )}
+            </div>
+
+            {selectedOrganization && (
+              <div className="org-summary-meta">
+                <Space size={6}>
+                  <Avatar size={18} icon={<UserOutlined />} />
+                  <span>{t('organizations.leader')}:</span>
+                  <Typography.Text strong style={{ fontSize: 12 }}>
+                    {selectedOrganizationLeader ? userName(selectedOrganizationLeader) : t('organizations.leaderEmpty')}
+                  </Typography.Text>
+                </Space>
+                <span>
+                  {t('organizations.totalMembers', {
+                    count: subtreeUserCounts.get(selectedOrganization.id) ?? selectedOrganization.user_count ?? 0,
+                  })}
+                  {' · '}
+                  {t('organizations.directUsers', { count: selectedOrganization.user_count ?? 0 })}
+                </span>
+                <span>{t('organizations.children', { count: selectedOrganization.children?.length ?? 0 })}</span>
+                {selectedOrganization.description && (
+                  <Typography.Text type="secondary" ellipsis style={{ maxWidth: 320, fontSize: 12 }}>
+                    {selectedOrganization.description}
+                  </Typography.Text>
+                )}
+              </div>
+            )}
+
+            {/* Quick drill-down chips for direct child departments */}
+            {selectedOrganization && (selectedOrganization.children?.length ?? 0) > 0 && (
+              <div className="org-subchips-row">
+                <Typography.Text type="secondary" style={{ fontSize: 12, marginRight: 2 }}>
+                  {t('organizations.subDepartments')}:
                 </Typography.Text>
-                <Switch
+                {selectedOrganization.children.map((child) => (
+                  <button
+                    key={child.id}
+                    type="button"
+                    className={`org-subchip${child.disabled ? ' is-disabled' : ''}`}
+                    onClick={() => selectOrganization(child.id)}
+                  >
+                    <span>{child.name}</span>
+                    <span className="org-subchip-count">
+                      {subtreeUserCounts.get(child.id) ?? child.user_count ?? 0}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="org-members-toolbar">
+              <Space wrap size={10}>
+                <Segmented
                   size="small"
-                  checked={includeDescendants}
-                  checkedChildren={t('organizations.childrenIncluded')}
-                  unCheckedChildren={t('organizations.selfOnly')}
-                  onChange={(checked) => {
-                    setIncludeDescendants(checked)
-                    setPage(1)
+                  value={viewMode}
+                  options={[
+                    { label: t('organizations.viewMembers'), value: 'members', icon: <UnorderedListOutlined /> },
+                    { label: t('organizations.viewChart'), value: 'chart', icon: <PartitionOutlined /> },
+                  ]}
+                  onChange={(val) => setViewMode(val as 'members' | 'chart')}
+                />
+                {viewMode === 'members' && (
+                  <Segmented
+                    size="small"
+                    value={includeDescendants ? 'descendants' : 'self'}
+                    options={[
+                      { label: t('organizations.childrenIncluded'), value: 'descendants' },
+                      { label: t('organizations.selfOnly'), value: 'self' },
+                    ]}
+                    onChange={(val) => {
+                      setIncludeDescendants(val === 'descendants')
+                      setPage(1)
+                    }}
+                  />
+                )}
+              </Space>
+              {viewMode === 'members' && (
+                <Input
+                  prefix={<SearchOutlined style={{ color: 'var(--ant-color-text-quaternary)' }} />}
+                  placeholder={t('users.searchPlaceholder')}
+                  allowClear
+                  style={{ width: 240 }}
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value)
+                    handleSearch(e.target.value)
                   }}
                 />
-              </Space>
-              {selectedOrganizationPath.length > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
-                  <Typography.Text type="secondary">{t('organizations.hierarchyPath')}</Typography.Text>
-                  <Typography.Text strong style={{ overflowWrap: 'anywhere' }}>
-                    {selectedOrganizationPath.map((unit) => unit.name).join(' / ')}
-                  </Typography.Text>
-                </div>
               )}
-              <Input
-                prefix={<SearchOutlined style={{ color: 'var(--ant-color-text-quaternary)' }} />}
-                placeholder={t('users.searchPlaceholder')}
-                allowClear
-                style={{ width: 240 }}
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value)
-                  handleSearch(e.target.value)
-                }}
-              />
             </div>
           </div>
 
-          <Table
-            rowKey="id"
-            columns={columns}
-            dataSource={users}
-            components={{ header: { cell: ResizableTitle } }}
-            loading={loading || organizationLoading}
-            onRow={(record) => ({
-              draggable: true,
-              onDragStart: (event) => {
-                setDraggingUserID(record.id)
-                event.dataTransfer.setData('text/plain', String(record.id))
-                event.dataTransfer.effectAllowed = 'move'
-              },
-              onDragEnd: () => setDraggingUserID(null),
-              style: {
-                cursor: 'grab',
-                opacity: draggingUserID === record.id ? 0.56 : 1,
-              },
-            })}
-            scroll={{ x: tableScrollX }}
-            tableLayout="fixed"
-            pagination={{
-              current: page,
-              pageSize,
-              total,
-              onChange: (p) => setPage(p),
-              showTotal: (n) => t('common.total', { count: n }),
-              styles: { item: { borderRadius: 999 } },
-            }}
-            bordered={false}
-            style={{ borderRadius: 12, overflow: 'hidden' }}
-          />
+          {viewMode === 'chart' ? (
+            <OrgChartView
+              rootUnit={selectedOrganization ?? organizations[0] ?? null}
+              selectedID={selectedOrganizationID}
+              draggingOrgID={draggingOrg?.id ?? null}
+              subtreeCounts={subtreeUserCounts}
+              resolveLeader={resolveLeader}
+              canDropOrgInside={canDropOrgInside}
+              onOrgDragStart={handleOrgDragStart}
+              onOrgDragEnd={handleOrgDragEnd}
+              onOrgDropInside={handleChartDropInside}
+              onSelect={(unit) => selectOrganization(unit.id)}
+              onViewMembers={(unit) => {
+                selectOrganization(unit.id)
+                setViewMode('members')
+              }}
+              onCreateChild={(unit) => openCreateOrganization(unit.id)}
+              onEdit={(unit) => openEditOrganization(unit)}
+            />
+          ) : (
+            <>
+              {/* Batch move bar */}
+              {selectedUserRowKeys.length > 0 && (
+                <div className="org-batch-bar">
+                  <Typography.Text strong style={{ fontSize: 13 }}>
+                    {t('organizations.selectedUsersCount', { count: selectedUserRowKeys.length })}
+                  </Typography.Text>
+                  <Space size={8}>
+                    <Button
+                      size="small"
+                      type="primary"
+                      icon={<SwapOutlined />}
+                      onClick={() => {
+                        setBatchMoveTargetID(selectedOrganizationID ?? rootOrganizationID)
+                        setBatchMoveOpen(true)
+                      }}
+                    >
+                      {t('organizations.batchMove')}
+                    </Button>
+                    <Button size="small" onClick={() => setSelectedUserRowKeys([])}>
+                      {t('common.clearAll')}
+                    </Button>
+                  </Space>
+                </div>
+              )}
+
+              <Table
+                rowKey="id"
+                columns={columns}
+                dataSource={users}
+                components={{ header: { cell: ResizableTitle } }}
+                loading={loading || organizationLoading}
+                rowSelection={{
+                  selectedRowKeys: selectedUserRowKeys,
+                  onChange: (keys) => setSelectedUserRowKeys(keys),
+                }}
+                onRow={(record) => ({
+                  draggable: true,
+                  onDragStart: (event) => {
+                    setDraggingOrg(null)
+                    setDropState(null)
+                    setDraggingUser(record)
+                    event.dataTransfer.setData('application/x-temperate-user', String(record.id))
+                    event.dataTransfer.setData('text/plain', String(record.id))
+                    event.dataTransfer.effectAllowed = 'move'
+                  },
+                  onDragEnd: () => {
+                    setDraggingUser(null)
+                    setDropState(null)
+                  },
+                  style: {
+                    opacity: draggingUser?.id === record.id ? 0.52 : 1,
+                  },
+                })}
+                scroll={{ x: tableScrollX }}
+                tableLayout="fixed"
+                pagination={{
+                  current: page,
+                  pageSize,
+                  total,
+                  onChange: (p) => setPage(p),
+                  showTotal: (n) => t('common.total', { count: n }),
+                  styles: { item: { borderRadius: 999 } },
+                }}
+                bordered={false}
+                style={{ borderRadius: 12, overflow: 'hidden' }}
+              />
+            </>
+          )}
         </section>
       </div>
 
+      {/* Create / Edit User Modal */}
       <Modal
         title={mode === 'create' ? t('users.createUser') : t('users.editUser')}
         open={modalOpen}
@@ -1164,55 +1872,67 @@ export default function UsersPage() {
         confirmLoading={submitting}
         okText={t('common.save')}
         cancelText={t('common.cancel')}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={form} layout="vertical" onFinish={handleSubmit} style={{ marginTop: 16 }}>
           {mode === 'create' && (
-            <Form.Item
-              label={t('users.username')}
-              name="username"
-              rules={[{ required: true, message: t('users.error.username') }]}
-            >
-              <Input autoComplete="off" />
-            </Form.Item>
-          )}
-          {mode === 'create' && (
-            <Form.Item
-              label={t('users.password')}
-              name="password"
-              rules={[
-                { required: true, message: t('users.error.password') },
-                { min: 6, message: t('users.error.passwordMin') },
-              ]}
-            >
-              <Input.Password autoComplete="new-password" />
-            </Form.Item>
+            <Row gutter={12}>
+              <Col xs={24} sm={12}>
+                <Form.Item
+                  label={t('users.username')}
+                  name="username"
+                  rules={[{ required: true, message: t('users.error.username') }]}
+                >
+                  <Input autoComplete="off" />
+                </Form.Item>
+              </Col>
+              <Col xs={24} sm={12}>
+                <Form.Item
+                  label={t('users.password')}
+                  name="password"
+                  rules={[
+                    { required: true, message: t('users.error.password') },
+                    { min: 6, message: t('users.error.passwordMin') },
+                  ]}
+                >
+                  <Input.Password autoComplete="new-password" />
+                </Form.Item>
+              </Col>
+            </Row>
           )}
           <Form.Item label={t('users.displayName')} name="display_name">
             <Input placeholder={t('users.displayNamePlaceholder')} />
           </Form.Item>
-          <Form.Item label={t('users.organization')} name="organization_unit_id">
-            <TreeSelect
-              showSearch
-              placeholder={t('organizations.selectPlaceholder')}
-              treeData={organizationTreeSelectData}
-              treeDefaultExpandAll
-              treeNodeFilterProp="title"
-              style={{ width: '100%' }}
-            />
-          </Form.Item>
-          <Form.Item label={t('users.manager')} name="manager_user_id">
-            <Select
-              allowClear
-              showSearch
-              placeholder={t('users.managerPlaceholder')}
-              options={managerUserOptions}
-              optionFilterProp="label"
-            />
-          </Form.Item>
+          <Row gutter={12}>
+            <Col xs={24} sm={12}>
+              <Form.Item label={t('users.organization')} name="organization_unit_id">
+                <TreeSelect
+                  showSearch
+                  placeholder={t('organizations.selectPlaceholder')}
+                  treeData={organizationTreeSelectData}
+                  treeDefaultExpandAll
+                  treeNodeFilterProp="title"
+                  style={{ width: '100%' }}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item label={t('users.manager')} name="manager_user_id">
+                <Select
+                  allowClear
+                  showSearch
+                  placeholder={t('users.managerPlaceholder')}
+                  options={managerUserOptions}
+                  optionFilterProp="label"
+                />
+              </Form.Item>
+            </Col>
+          </Row>
           <Form.Item label={t('users.roles')} name="role_ids">
             <Select
               mode="multiple"
+              showSearch
+              optionFilterProp="label"
               placeholder={t('roles.selectRoles')}
               options={roles.map((r) => ({ value: r.id, label: r.name }))}
               allowClear
@@ -1221,32 +1941,37 @@ export default function UsersPage() {
           <Form.List name="role_scopes">
             {(fields, { add, remove }) => (
               <div style={{ border: '1px solid var(--glass-border)', borderRadius: 8, padding: 12, marginBottom: 16 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                   <Typography.Text strong>{t('organizations.roleScopes')}</Typography.Text>
                   <Button size="small" icon={<PlusOutlined />} onClick={() => add({ include_descendants: true })}>
                     {t('common.create')}
                   </Button>
                 </div>
                 {fields.map((field) => (
-                  <Space key={field.key} align="baseline" style={{ display: 'flex', marginBottom: 8 }}>
-                    <Form.Item {...field} name={[field.name, 'role_id']} style={{ flex: 1, marginBottom: 0 }}>
-                      <Select placeholder={t('organizations.role')} options={roles.map((r) => ({ value: r.id, label: r.name }))} />
+                  <div key={field.key} className="org-role-scope-row">
+                    <Form.Item {...field} name={[field.name, 'role_id']} style={{ marginBottom: 0 }}>
+                      <Select
+                        showSearch
+                        optionFilterProp="label"
+                        placeholder={t('organizations.role')}
+                        options={roles.map((r) => ({ value: r.id, label: r.name }))}
+                      />
                     </Form.Item>
-                    <Form.Item {...field} name={[field.name, 'organization_unit_id']} style={{ flex: 1, marginBottom: 0 }}>
+                    <Form.Item {...field} name={[field.name, 'organization_unit_id']} style={{ marginBottom: 0 }}>
                       <TreeSelect
                         showSearch
                         placeholder={t('organizations.scope')}
                         treeData={organizationTreeSelectData}
                         treeDefaultExpandAll
                         treeNodeFilterProp="title"
-                        style={{ minWidth: 180 }}
+                        style={{ width: '100%' }}
                       />
                     </Form.Item>
                     <Form.Item {...field} name={[field.name, 'include_descendants']} valuePropName="checked" style={{ marginBottom: 0 }}>
                       <Switch checkedChildren={t('organizations.childrenIncluded')} unCheckedChildren={t('organizations.selfOnly')} />
                     </Form.Item>
                     <Button type="text" danger icon={<DeleteOutlined />} onClick={() => remove(field.name)} />
-                  </Space>
+                  </div>
                 ))}
                 {fields.length === 0 && <Typography.Text type="secondary">{t('organizations.noRoleScopes')}</Typography.Text>}
               </div>
@@ -1264,16 +1989,26 @@ export default function UsersPage() {
         </Form>
       </Modal>
 
+      {/* Create / Edit Organization Modal */}
       <Modal
         title={organizationMode === 'create' ? t('organizations.create') : t('organizations.edit')}
         open={organizationModalOpen}
+        width={560}
         onOk={() => organizationForm.submit()}
         onCancel={closeOrganizationModal}
         confirmLoading={organizationSubmitting}
         okText={t('common.save')}
         cancelText={t('common.cancel')}
-        destroyOnClose
+        destroyOnHidden
       >
+        {organizationMode === 'edit' && editingOrganization?.system && (
+          <Alert
+            type="info"
+            showIcon
+            message={t('organizations.systemOrgLockedHint')}
+            style={{ marginTop: 12 }}
+          />
+        )}
         <Form form={organizationForm} layout="vertical" onFinish={handleOrganizationSubmit} style={{ marginTop: 16 }}>
           <Form.Item label={t('organizations.parent')} name="parent_id">
             <TreeSelect
@@ -1286,26 +2021,38 @@ export default function UsersPage() {
               style={{ width: '100%' }}
             />
           </Form.Item>
-          <Form.Item label={t('common.name')} name="name" rules={[{ required: true, message: t('organizations.error.name') }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item label={t('organizations.code')} name="code">
-            <Input disabled={organizationMode === 'edit' && editingOrganization?.system} />
-          </Form.Item>
+          <Row gutter={12}>
+            <Col xs={24} sm={14}>
+              <Form.Item label={t('common.name')} name="name" rules={[{ required: true, message: t('organizations.error.name') }]}>
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={10}>
+              <Form.Item label={t('organizations.code')} name="code">
+                <Input disabled={organizationMode === 'edit' && editingOrganization?.system} />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={12}>
+            <Col xs={24} sm={16}>
+              <Form.Item label={t('organizations.leader')} name="leader_user_id">
+                <Select
+                  allowClear
+                  showSearch
+                  placeholder={t('organizations.leaderPlaceholder')}
+                  options={userOptions}
+                  optionFilterProp="label"
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Form.Item label={t('organizations.sortOrder')} name="sort_order">
+                <InputNumber style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
           <Form.Item label={t('common.description')} name="description">
             <Input.TextArea rows={3} />
-          </Form.Item>
-          <Form.Item label={t('organizations.leader')} name="leader_user_id">
-            <Select
-              allowClear
-              showSearch
-              placeholder={t('organizations.leaderPlaceholder')}
-              options={userOptions}
-              optionFilterProp="label"
-            />
-          </Form.Item>
-          <Form.Item label={t('organizations.sortOrder')} name="sort_order">
-            <InputNumber style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             label={t('users.status')}
@@ -1319,6 +2066,68 @@ export default function UsersPage() {
         </Form>
       </Modal>
 
+      {/* Quick Move Parent Organization Modal */}
+      <Modal
+        title={movingOrganization ? t('organizations.moveParentTitle', { name: movingOrganization.name }) : t('organizations.moveParent')}
+        open={moveOrgOpen}
+        onOk={handleMoveOrganizationSubmit}
+        onCancel={() => {
+          setMoveOrgOpen(false)
+          setMovingOrganization(null)
+        }}
+        confirmLoading={moveOrgSubmitting}
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
+        destroyOnHidden
+      >
+        <div style={{ marginTop: 16 }}>
+          <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+            {t('organizations.parent')}
+          </Typography.Text>
+          <TreeSelect
+            allowClear
+            showSearch
+            value={moveOrgParentID}
+            onChange={(val) => setMoveOrgParentID(val)}
+            placeholder={t('organizations.selectPlaceholder')}
+            treeData={moveParentTreeData}
+            treeDefaultExpandAll
+            treeNodeFilterProp="title"
+            style={{ width: '100%' }}
+          />
+        </div>
+      </Modal>
+
+      {/* Batch Move Users to Organization Modal */}
+      <Modal
+        title={t('organizations.batchMoveTitle', { count: selectedUserRowKeys.length })}
+        open={batchMoveOpen}
+        onOk={handleBatchMoveUsers}
+        onCancel={() => setBatchMoveOpen(false)}
+        confirmLoading={batchMoving}
+        okButtonProps={{ disabled: !batchMoveTargetID }}
+        okText={t('common.confirm')}
+        cancelText={t('common.cancel')}
+        destroyOnHidden
+      >
+        <div style={{ marginTop: 16 }}>
+          <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+            {t('organizations.targetOrganization')}
+          </Typography.Text>
+          <TreeSelect
+            showSearch
+            value={batchMoveTargetID}
+            onChange={(val) => setBatchMoveTargetID(val)}
+            placeholder={t('organizations.selectPlaceholder')}
+            treeData={organizationTreeSelectData}
+            treeDefaultExpandAll
+            treeNodeFilterProp="title"
+            style={{ width: '100%' }}
+          />
+        </div>
+      </Modal>
+
+      {/* Right-click Organization Context Menu */}
       <Dropdown
         open={organizationContextMenu.open}
         menu={{ items: organizationContextMenuItems, onClick: handleOrganizationContextMenuClick }}
@@ -1335,7 +2144,6 @@ export default function UsersPage() {
           }}
         />
       </Dropdown>
-
     </div>
   )
 }

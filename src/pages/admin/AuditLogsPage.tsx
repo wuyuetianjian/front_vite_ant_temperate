@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Button, DatePicker, Input, Select, Space, Table, Tabs, Tag, Typography, type TableProps,
+  App as AntdApp, Button, DatePicker, Input, Select, Space, Table, Tabs, Tag, Typography, type TableProps,
 } from 'antd'
-
+import { ReloadOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useTranslation } from 'react-i18next'
 import { auditLogsApi } from '../../api/auditLogs'
+import { apiError } from '../../api/client'
 import AuditDetailPopover from '../../components/AuditDetailModal'
 import config from '../../config'
 import type { AuditLogEntry } from '../../types'
@@ -22,61 +23,22 @@ const ADMIN_ACTIONS = [
   'admin_reset_password',
   'regenerate_token',
 ]
-const RESOURCE_TYPES = ['user', 'role', 'permission', 'session', 'service_account', 'sso_provider', 'settings']
+const RESOURCE_TYPES = ['user', 'role', 'permission', 'organization', 'session', 'service_account', 'sso_provider', 'settings']
 const LOGIN_ACTIONS = new Set(['login', 'logout'])
 
-const ACTION_META: Record<string, { label: string; color: string }> = {
-  create: { label: '创建', color: 'green' },
-  update: { label: '更新', color: 'blue' },
-  delete: { label: '删除', color: 'red' },
-  kick: { label: '踢出', color: 'orange' },
-  login: { label: '登录', color: 'cyan' },
-  logout: { label: '退出', color: 'default' },
-  setup_2fa: { label: '创建 2FA 绑定', color: 'geekblue' },
-  enable_2fa: { label: '启用 2FA', color: 'green' },
-  disable_2fa: { label: '关闭 2FA', color: 'volcano' },
-  admin_reset_2fa: { label: '重置 2FA', color: 'magenta' },
-  admin_reset_password: { label: '重置密码', color: 'purple' },
-  regenerate_token: { label: '重置令牌', color: 'purple' },
-}
-
-const RESOURCE_LABELS: Record<string, string> = {
-  user: '用户',
-  role: '角色',
-  permission: '权限',
-  session: '在线会话',
-  service_account: '服务账号',
-  sso_provider: '单点登录',
-  settings: '系统设置',
-}
-
-function actionLabel(action: string): React.ReactNode {
-  const meta = ACTION_META[action] ?? { label: action || '—', color: 'default' }
-  return <Tag color={meta.color} style={{ margin: 0 }}>{meta.label}</Tag>
-}
-
-function resourceTypeLabel(type: string): React.ReactNode {
-  if (!type) return <Typography.Text type="secondary">—</Typography.Text>
-  return <Tag style={{ margin: 0 }}>{RESOURCE_LABELS[type] ?? type}</Tag>
-}
-
-function resolveUser(r: AuditLogEntry, fallbackToResourceName = false): React.ReactNode {
-  // username is already normalized from userName/user_name variants
-  const name = r.username || (fallbackToResourceName ? r.resource_name : '')
-  return name
-    ? <Typography.Text>{name}</Typography.Text>
-    : <Typography.Text type="secondary">—</Typography.Text>
-}
-
-function formatResourceName(entry: AuditLogEntry): React.ReactNode {
-  const name = entry.resource_name
-  if (!name) return <Typography.Text type="secondary">—</Typography.Text>
-  // if name looks like a bare numeric ID, prefix with resource type for context
-  if (/^\d+$/.test(name) && entry.resource_type) {
-    const label = RESOURCE_LABELS[entry.resource_type] ?? entry.resource_type
-    return `${label} #${name}`
-  }
-  return name
+const ACTION_COLORS: Record<string, string> = {
+  create: 'green',
+  update: 'blue',
+  delete: 'red',
+  kick: 'orange',
+  login: 'cyan',
+  logout: 'default',
+  setup_2fa: 'geekblue',
+  enable_2fa: 'green',
+  disable_2fa: 'volcano',
+  admin_reset_2fa: 'magenta',
+  admin_reset_password: 'purple',
+  regenerate_token: 'purple',
 }
 
 type TabKey = 'admin' | 'login'
@@ -94,6 +56,7 @@ const DEFAULT_FILTERS: Filters = { user: '', action: undefined, resourceType: un
 
 export default function AuditLogsPage() {
   const { t } = useTranslation()
+  const { message } = AntdApp.useApp()
   const [tab, setTab] = useState<TabKey>('admin')
   const [logs, setLogs] = useState<AuditLogEntry[]>([])
   const [total, setTotal] = useState(0)
@@ -104,6 +67,46 @@ export default function AuditLogsPage() {
 
   const pageSize = config.defaultPageSize
 
+  const translateAction = (action: string) => {
+    const key = `auditLogs.actions.${action}`
+    const label = t(key)
+    return label === key ? (action || '—') : label
+  }
+
+  const translateResource = (type: string) => {
+    if (!type) return ''
+    const key = `auditLogs.resources.${type}`
+    const label = t(key)
+    return label === key ? type : label
+  }
+
+  const actionLabel = (action: string): React.ReactNode => (
+    <Tag color={ACTION_COLORS[action] ?? 'default'} style={{ margin: 0 }}>
+      {translateAction(action)}
+    </Tag>
+  )
+
+  const resourceTypeLabel = (type: string): React.ReactNode => {
+    if (!type) return <Typography.Text type="secondary">—</Typography.Text>
+    return <Tag style={{ margin: 0 }}>{translateResource(type)}</Tag>
+  }
+
+  const resolveUser = (r: AuditLogEntry, fallbackToResourceName = false): React.ReactNode => {
+    const name = r.username || (fallbackToResourceName ? r.resource_name : '')
+    return name
+      ? <Typography.Text strong>{name}</Typography.Text>
+      : <Typography.Text type="secondary">—</Typography.Text>
+  }
+
+  const formatResourceName = (entry: AuditLogEntry): React.ReactNode => {
+    const name = entry.resource_name
+    if (!name) return <Typography.Text type="secondary">—</Typography.Text>
+    if (/^\d+$/.test(name) && entry.resource_type) {
+      return `${translateResource(entry.resource_type)} #${name}`
+    }
+    return name
+  }
+
   const load = useCallback(async (p: number, currentTab: TabKey, f: Filters) => {
     setLoading(true)
     try {
@@ -111,7 +114,6 @@ export default function AuditLogsPage() {
         page_size: pageSize,
         page_token: (p - 1) * pageSize,
         ...(f.user ? { username: f.user } : {}),
-        // admin tab: apply action filter if chosen; login tab: no action filter (we'll filter client-side)
         ...(currentTab === 'admin' && f.action ? { action: f.action } : {}),
         ...(currentTab === 'admin' && f.resourceType ? { resource_type: f.resourceType } : {}),
         ...(f.timeRange ? {
@@ -125,10 +127,12 @@ export default function AuditLogsPage() {
         : raw.filter((l) => !LOGIN_ACTIONS.has(l.action) || Boolean(f.action))
       setLogs(filtered)
       setTotal(res.total ?? 0)
+    } catch (err) {
+      message.error(apiError(err))
     } finally {
       setLoading(false)
     }
-  }, [pageSize])
+  }, [message, pageSize])
 
   useEffect(() => {
     void load(page, tab, appliedFilters)
@@ -170,7 +174,7 @@ export default function AuditLogsPage() {
 
   const detailCol: AuditColumn = {
     title: t('auditLogs.detail'),
-    width: 90,
+    width: 105,
     render: (_: unknown, r: AuditLogEntry) => <AuditDetailPopover entry={r} />,
   }
 
@@ -182,11 +186,11 @@ export default function AuditLogsPage() {
       ellipsis: true,
       render: (_, r) => resolveUser(r),
     },
-    { title: t('auditLogs.action'), dataIndex: 'action', width: 90, render: (v: string) => actionLabel(v) },
+    { title: t('auditLogs.action'), dataIndex: 'action', width: 115, render: (v: string) => actionLabel(v) },
     {
       title: t('auditLogs.resourceType'),
       dataIndex: 'resource_type',
-      width: 120,
+      width: 130,
       render: (v) => resourceTypeLabel(String(v || '')),
     },
     {
@@ -199,7 +203,7 @@ export default function AuditLogsPage() {
       title: t('auditLogs.ip'),
       dataIndex: 'ip',
       ellipsis: true,
-      render: (v) => v || <Typography.Text type="secondary">—</Typography.Text>,
+      render: (v) => v ? <Typography.Text code>{v}</Typography.Text> : <Typography.Text type="secondary">—</Typography.Text>,
     },
     detailCol,
     timeCol,
@@ -213,12 +217,12 @@ export default function AuditLogsPage() {
       ellipsis: true,
       render: (_, r) => resolveUser(r, true),
     },
-    { title: t('auditLogs.action'), dataIndex: 'action', width: 90, render: (v: string) => actionLabel(v) },
+    { title: t('auditLogs.action'), dataIndex: 'action', width: 100, render: (v: string) => actionLabel(v) },
     {
       title: t('auditLogs.ip'),
       dataIndex: 'ip',
       ellipsis: true,
-      render: (v) => v || <Typography.Text type="secondary">—</Typography.Text>,
+      render: (v) => v ? <Typography.Text code>{v}</Typography.Text> : <Typography.Text type="secondary">—</Typography.Text>,
     },
     detailCol,
     timeCol,
@@ -232,31 +236,31 @@ export default function AuditLogsPage() {
         style={{ width: 180 }}
         value={filters.user}
         onChange={(e) => setFilters((f) => ({ ...f, user: e.target.value }))}
-        onSearch={() => handleSearch()}
+        onSearch={(val) => handleSearch({ user: val.trim() })}
       />
       {tab === 'admin' && (
         <>
           <Select
             allowClear
             placeholder={t('auditLogs.filterAction')}
-            style={{ width: 150 }}
+            style={{ width: 160 }}
             value={filters.action}
-            onChange={(v) => setFilters((f) => ({ ...f, action: v }))}
-            options={ADMIN_ACTIONS.map((a) => ({ value: a, label: ACTION_META[a]?.label ?? a }))}
+            onChange={(v) => handleSearch({ action: v })}
+            options={ADMIN_ACTIONS.map((a) => ({ value: a, label: translateAction(a) }))}
           />
           <Select
             allowClear
             placeholder={t('auditLogs.filterResourceType')}
-            style={{ width: 150 }}
+            style={{ width: 160 }}
             value={filters.resourceType}
-            onChange={(v) => setFilters((f) => ({ ...f, resourceType: v }))}
-            options={RESOURCE_TYPES.map((r) => ({ value: r, label: RESOURCE_LABELS[r] ?? r }))}
+            onChange={(v) => handleSearch({ resourceType: v })}
+            options={RESOURCE_TYPES.map((r) => ({ value: r, label: translateResource(r) }))}
           />
         </>
       )}
       <DatePicker.RangePicker
         value={filters.timeRange}
-        onChange={(range) => setFilters((f) => ({ ...f, timeRange: range ? [range[0]!, range[1]!] : null }))}
+        onChange={(range) => handleSearch({ timeRange: range ? [range[0]!, range[1]!] : null })}
         presets={rangePresets}
         style={{ width: 240 }}
       />
@@ -281,13 +285,18 @@ export default function AuditLogsPage() {
       }}
       bordered={false}
       style={{ borderRadius: 12, overflow: 'hidden' }}
-      scroll={{ x: 900 }}
+      scroll={{ x: 920 }}
     />
   )
 
   return (
-    <div>
-      <Typography.Title level={4} style={{ margin: '0 0 16px' }}>{t('auditLogs.title')}</Typography.Title>
+    <div className="admin-page">
+      <div className="admin-page-header">
+        <Typography.Title level={4} className="admin-page-title">{t('auditLogs.title')}</Typography.Title>
+        <Button icon={<ReloadOutlined />} onClick={() => void load(page, tab, appliedFilters)}>
+          {t('common.refresh')}
+        </Button>
+      </div>
       <Tabs
         activeKey={tab}
         onChange={handleTabChange}
@@ -304,7 +313,6 @@ export default function AuditLogsPage() {
           },
         ]}
       />
-
     </div>
   )
 }

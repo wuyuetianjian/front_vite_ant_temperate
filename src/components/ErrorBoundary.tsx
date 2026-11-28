@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Button, Result } from 'antd'
+import i18n from '../i18n'
 
 interface Props {
   children: ReactNode
@@ -30,14 +31,14 @@ export default class ErrorBoundary extends Component<Props, State> {
         <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
           <Result
             status="error"
-            title="Something went wrong"
+            title={i18n.t('common.errorTitle')}
             subTitle={this.state.error.message}
             extra={[
               <Button key="retry" type="primary" onClick={this.handleReset}>
-                Retry
+                {i18n.t('common.retry')}
               </Button>,
               <Button key="home" onClick={() => window.location.assign('/')}>
-                Home
+                {i18n.t('common.backHome')}
               </Button>,
             ]}
           />

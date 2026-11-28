@@ -508,63 +508,6 @@
   background: transparent !important;
 }
 
-/* ── USER MANAGEMENT ORGANIZATION TREE ── */
-.temperate-org-tree-pane {
-  overflow: hidden;
-}
-
-.temperate-org-tree.ant-tree {
-  background: transparent;
-  color: var(--glass-text-primary);
-  padding: 0;
-}
-
-.temperate-org-tree .ant-tree-treenode {
-  width: calc(100% - 16px);
-  min-height: 40px;
-  margin: 0 8px 4px;
-  padding: 0 !important;
-  border-radius: var(--glass-radius-sm);
-  align-items: center;
-}
-
-.temperate-org-tree .ant-tree-treenode:hover {
-  background: rgba(255, 255, 255, 0.10);
-}
-
-[data-theme="dark"] .temperate-org-tree .ant-tree-treenode:hover {
-  background: rgba(255, 255, 255, 0.07);
-}
-
-.temperate-org-tree .ant-tree-treenode-selected {
-  background: rgba(59, 130, 246, 0.15);
-  border-left: 2px solid var(--glass-accent);
-}
-
-.temperate-org-tree .ant-tree-node-content-wrapper {
-  min-height: 40px;
-  line-height: 40px;
-  flex: 1;
-  overflow: hidden;
-  padding-inline: 4px 12px;
-  color: var(--glass-text-primary);
-  background: transparent !important;
-}
-
-.temperate-org-tree .ant-tree-node-content-wrapper.ant-tree-node-selected {
-  color: var(--glass-accent);
-}
-
-.temperate-org-tree .ant-tree-switcher {
-  min-height: 40px;
-  line-height: 40px;
-  color: var(--glass-text-secondary);
-}
-
-.temperate-org-tree .ant-tree-indent-unit {
-  width: 16px;
-}
-
 /* ── POPCONFIRM / POPOVER ── */
 .ant-popover-content .ant-popover-inner {
   background: var(--glass-bg) !important;

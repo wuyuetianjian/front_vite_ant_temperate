@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Button, Divider, Form, Input, Space, Typography, message } from 'antd'
+import { ArrowLeftOutlined, GlobalOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import axios from 'axios'
 import { authApi } from '../api/auth'
@@ -312,7 +313,8 @@ interface LoginValues {
 }
 
 export default function LoginPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const isZh = (i18n.resolvedLanguage ?? i18n.language ?? 'zh').startsWith('zh')
   const navigate = useNavigate()
   const location = useLocation()
   const setAuth = useAuthStore((s) => s.setAuth)
@@ -450,10 +452,10 @@ export default function LoginPage() {
         <div className="bg-orb orb-3" aria-hidden="true" />
 
         <section className="brand-panel">
-          <a className="brand-link" href="/" aria-label={`${serviceName} home`}>
+          <Link className="brand-link" to="/" aria-label={`${serviceName} home`}>
             <BrandMark />
             <span>{serviceName}</span>
-          </a>
+          </Link>
 
           <div className="visual-stage">
             <AnimatedCharacters
@@ -465,10 +467,25 @@ export default function LoginPage() {
         </section>
 
         <section className="form-panel" aria-label="Login form">
-          <div className="mobile-brand">
+          <div className="login-toolbar">
+            <Link className="login-toolbar-btn" to="/">
+              <ArrowLeftOutlined />
+              <span>{t('login.backToCockpit')}</span>
+            </Link>
+            <button
+              type="button"
+              className="login-toolbar-btn"
+              onClick={() => i18n.changeLanguage(isZh ? 'en' : 'zh')}
+            >
+              <GlobalOutlined />
+              <span>{isZh ? 'EN' : '中文'}</span>
+            </button>
+          </div>
+
+          <Link className="mobile-brand" to="/" aria-label={`${serviceName} home`}>
             <BrandMark />
             <span>{serviceName}</span>
-          </div>
+          </Link>
 
           <div className="login-box">
             <div className="login-heading">
@@ -555,6 +572,7 @@ export default function LoginPage() {
                     rules={[{ required: true, message: t('login.error.username') }]}
                   >
                     <Input
+                      autoFocus
                       autoComplete="username"
                       placeholder={t('login.usernamePlaceholder')}
                       onFocus={() => setIsTyping(true)}
@@ -579,7 +597,7 @@ export default function LoginPage() {
                         <button
                           className="password-toggle"
                           type="button"
-                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          aria-label={showPassword ? t('login.hidePassword') : t('login.showPassword')}
                           onClick={() => setShowPassword((v) => !v)}
                         >
                           <EyeIcon crossed={showPassword} />

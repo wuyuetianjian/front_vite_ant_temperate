@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Button, Card, ColorPicker, Form, Input, InputNumber, Radio, Select, Slider, Spin, Switch, Typography, message,
+  App as AntdApp, Button, Card, ColorPicker, Form, Input, InputNumber, Radio, Select, Slider, Space, Spin, Switch, Tag, Typography,
 } from 'antd'
 import type { FormInstance } from 'antd'
 import { AppstoreOutlined, UploadOutlined, DeleteOutlined, ReloadOutlined } from '@ant-design/icons'
@@ -15,7 +15,7 @@ import { getDefaultThemeConfig, parseThemeConfig, previewThemeColor, serializeTh
 const MAX_BYTES = 4 * 1024 * 1024
 const themeColorOptions = (token: keyof ThemeCustomConfig) =>
   token === 'backgroundColor' || token === 'surfaceColor'
-    ? ['#ffffff', '#f8fafc', '#f5f5f5', '#f1f5f9', '#f8fafc', '#fff7ed', '#fdf4ff', '#0f172a', '#111827']
+    ? ['#ffffff', '#f8fafc', '#f5f5f5', '#f1f5f9', '#e2e8f0', '#fff7ed', '#fdf4ff', '#0f172a', '#111827']
     : ['#ffffff', '#1677ff', '#1976d2', '#7c3aed', '#0ea5e9', '#16a34a', '#f97316', '#e11d48', '#18181b']
 
 function IconPreview({ value }: { value?: string }) {
@@ -65,10 +65,12 @@ function GlobalThemeTokenEditor({ form }: { form: FormInstance<SystemSettings> }
 
 export default function SettingsPage() {
   const { t } = useTranslation()
+  const { message: messageApi } = AntdApp.useApp()
   const [loading, setLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [isDirty, setIsDirty] = useState(false)
+  const [savedSnapshot, setSavedSnapshot] = useState<SystemSettings | null>(null)
   const [form] = Form.useForm<SystemSettings>()
-  const [messageApi, contextHolder] = message.useMessage()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { url: wallpaperUrl, setUrl, clear } = useWallpaperStore()
   const setSystemSettings = useSystemSettingsStore((s) => s.setSettings)
@@ -79,7 +81,11 @@ export default function SettingsPage() {
   useEffect(() => {
     setLoading(true)
     loadSystemSettings()
-      .then((data) => form.setFieldsValue(data))
+      .then((data) => {
+        form.setFieldsValue(data)
+        setSavedSnapshot(data)
+        setIsDirty(false)
+      })
       .finally(() => setLoading(false))
   }, [form, loadSystemSettings])
 
@@ -89,11 +95,20 @@ export default function SettingsPage() {
       const updated = await settingsApi.update(values)
       setSystemSettings(updated)
       form.setFieldsValue(updated)
+      setSavedSnapshot(updated)
+      setIsDirty(false)
       messageApi.success(t('common.success'))
     } catch (err) {
       messageApi.error(apiError(err))
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const handleDiscard = () => {
+    if (savedSnapshot) {
+      form.setFieldsValue(savedSnapshot)
+      setIsDirty(false)
     }
   }
 
@@ -115,14 +130,16 @@ export default function SettingsPage() {
   }
 
   return (
-    <div>
-      {contextHolder}
-      <Typography.Title level={4} style={{ marginBottom: 24, color: 'var(--glass-text-primary)' }}>
-        {t('settings.title')}
-      </Typography.Title>
+    <div className="admin-page">
+      <div className="admin-page-header">
+        <Typography.Title level={4} className="admin-page-title" style={{ color: 'var(--glass-text-primary)' }}>
+          {t('settings.title')}
+        </Typography.Title>
+        {isDirty && <Tag color="warning">{t('settings.unsavedChanges')}</Tag>}
+      </div>
 
       <Spin spinning={loading}>
-        <Form form={form} layout="vertical" onFinish={handleSubmit}>
+        <Form form={form} layout="vertical" onFinish={handleSubmit} onValuesChange={() => setIsDirty(true)}>
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 440px), 1fr))',
@@ -260,12 +277,22 @@ export default function SettingsPage() {
               </Form.Item>
             </Card>
 
-            {/* 保存按钮 — 始终占满整行 */}
-            <Form.Item style={{ marginBottom: 0, gridColumn: '1 / -1' }}>
-              <Button type="primary" htmlType="submit" loading={submitting}>
-                {t('settings.save')}
-              </Button>
-            </Form.Item>
+            {/* 底部悬浮保存栏 */}
+            <div className="admin-sticky-bar" style={{ gridColumn: '1 / -1' }}>
+              <Typography.Text type={isDirty ? 'warning' : 'secondary'} style={{ fontSize: 13 }}>
+                {isDirty ? t('settings.unsavedChanges') : t('settings.defaultThemeHint')}
+              </Typography.Text>
+              <Space>
+                {isDirty && (
+                  <Button onClick={handleDiscard} disabled={submitting}>
+                    {t('settings.discardChanges')}
+                  </Button>
+                )}
+                <Button type="primary" htmlType="submit" loading={submitting}>
+                  {t('settings.save')}
+                </Button>
+              </Space>
+            </div>
           </div>
         </Form>
       </Spin>

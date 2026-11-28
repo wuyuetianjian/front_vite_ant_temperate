@@ -24,16 +24,13 @@ npm install
 npm run dev
 ```
 
-The dev server starts at `http://localhost:5173`. All `/v1` and `/health` requests are proxied to the backend by Vite (see `vite.config.ts`).
+The dev server starts at `http://localhost:5173`. The browser calls the backend directly using `VITE_API_BASE_URL` (no Vite proxy). Make sure the backend allows `http://localhost:5173` in `server.http.allowed_origins`.
 
-**Dev environment variables** (`.env` file, never commit):
+**Dev environment variables** (`.env.development` / `.env`):
 
 ```env
-# Backend address used by the Vite dev proxy
-BACKEND_URL=http://localhost:8000
-
-# Override the API base URL if not using the Vite proxy (optional)
-# VITE_API_BASE_URL=http://localhost:8000
+# Direct backend API base URL
+VITE_API_BASE_URL=http://localhost:8000
 ```
 
 ---
@@ -67,6 +64,7 @@ origin as `server.http.public_url` for SSO callbacks.
 
 | Page | Path | Permission Required |
 |------|------|---------------------|
+| Data Intelligence Cockpit | `/` | (public; syncs live counts when authenticated) |
 | Dashboard | `/admin` | (any authenticated user) |
 | Users and Organizations | `/admin/users` | `ListUsers` |
 | Roles | `/admin/roles` | `ListRoles` |
@@ -77,6 +75,12 @@ origin as `server.http.public_url` for SSO callbacks.
 | System Settings | `/admin/settings` | `GetSystemSettings` |
 | **Service Accounts** | `/admin/service-accounts` | `ListServiceAccounts` |
 | Profile | `/admin/profile` | (any authenticated user) |
+
+### Admin Workspace Experience
+
+- **Responsive Shell & Quick Jump** — The admin sidebar persists collapse state on desktop and automatically converts to a slide-out drawer below `992px`. The header provides breadcrumbs, tooltips, a one-click link to the BI Cockpit (`/`), and a `⌘K` / `Ctrl+K` quick-jump command palette across all permitted pages.
+- **Interactive Dashboard** — Displays clickable permission-guarded KPI cards (users, roles, permissions, active sessions), quick-action shortcuts, recent audit activity, and an account/security snapshot.
+- **Refined Management Views** — Redesigned Users & Organizations workspace with a custom pixel-aligned `OrgTree` (hierarchy guide lines, cross-theme styling, live search with highlighting, expand/collapse all, subtree headcount with direct/total tooltips, disabled badges, hover `•••` & right-click menus, quick move-parent modal, 3-zone drag-and-drop org reparenting/reordering carrying all sub-units & members along, plus user-to-org drag-and-drop), a Selected Org hero card with clickable hierarchy breadcrumb, leader badge & sub-department drill-down chips, a **Members / Visual Org Chart** (`OrgChartView`) dual-view switcher with card drag-and-drop reparenting, zoom and collapsible branches, and multi-select batch move users to org; module-grouped searchable permission assignment with select-all/clear in Roles; search & module filtering in Permissions and Service Accounts; auto-refresh toggle and duration display in Online Sessions; bilingual dark-mode-safe diff popovers with copy support in Audit Logs; copyable callback URL and collapsible protocol reference in SSO; and sticky unsaved-change controls in System Settings.
 
 ### User Theme Presets
 
@@ -198,7 +202,7 @@ Build stages:
 ```bash
 docker run -d \
   -p 80:80 \
-  -e BACKEND_URL=http://backend:8000 \
+  -e API_BASE_URL=http://localhost:8000 \
   -e APP_NAME=Temperate \
   temperate-web
 ```
@@ -212,9 +216,8 @@ services:
     ports:
       - "80:80"
     environment:
-      BACKEND_URL: http://backend:8000
-      APP_NAME: Temperate
       API_BASE_URL: https://api.example.com
+      APP_NAME: Temperate
     depends_on:
       - backend
 
@@ -230,20 +233,19 @@ services:
 
 ### Container environment variables
 
-All configuration is injected via environment variables — no image rebuild needed.
+All configuration is injected via environment variables — no image rebuild needed. Nginx serves static SPA assets only (no reverse proxy).
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `BACKEND_URL` | Yes | `http://backend:8000` | Backend service URL; used by Nginx to proxy `/v1` and `/health` |
+| `API_BASE_URL` | Yes | `''` (empty) | Public backend API base URL called directly by the browser (Axios, WebSocket, SSO) |
+| `BACKEND_URL` | No | `''` (empty) | Legacy fallback alias for `API_BASE_URL` if `API_BASE_URL` is unset |
 | `APP_NAME` | No | `Temperate` | Application name displayed in the UI |
-| `API_BASE_URL` | No | `''` (empty) | Axios `baseURL`; set to the backend public origin when the frontend does not proxy `/v1` |
 
-### Local dev environment variables (`.env`)
+### Local dev environment variables (`.env.development` / `.env`)
 
 | Variable | Description |
 |----------|-------------|
-| `BACKEND_URL` | Backend address for the Vite dev proxy |
-| `VITE_API_BASE_URL` | Backend API base URL when not using the Vite proxy (optional) |
+| `VITE_API_BASE_URL` | Direct backend API base URL (e.g. `http://localhost:8000`) |
 | `VITE_APP_NAME` | App name override for local development (optional) |
 
 ### Related files

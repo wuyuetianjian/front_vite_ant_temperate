@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  App as AntdApp, Button, Input, Popconfirm, Select, Space, Table, Tag, Typography, type TableProps,
+  App as AntdApp, Button, Input, Popconfirm, Select, Space, Table, Tag, Tooltip, Typography, type TableProps,
 } from 'antd'
-import { StopOutlined, ReloadOutlined } from '@ant-design/icons'
+import { StopOutlined, ReloadOutlined, PauseCircleOutlined, PlayCircleOutlined } from '@ant-design/icons'
 import axios from 'axios'
 import { useTranslation } from 'react-i18next'
 import { sessionsApi } from '../../api/sessions'
 import { apiError } from '../../api/client'
+import { useAuthStore } from '../../store/auth'
 import config from '../../config'
 import type { SessionStatusFilter, UserSession } from '../../types'
 
@@ -15,12 +16,25 @@ const REFRESH_INTERVAL = 30_000
 const formatTime = (value: string | null | undefined): string => {
   if (!value) return '—'
   const d = new Date(value)
-  return isNaN(d.getTime()) ? '—' : d.toLocaleString()
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString()
+}
+
+const formatDuration = (loginAt: string | null | undefined): string => {
+  if (!loginAt) return ''
+  const d = new Date(loginAt)
+  if (Number.isNaN(d.getTime())) return ''
+  const diffMs = Math.max(0, Date.now() - d.getTime())
+  const mins = Math.floor(diffMs / 60_000)
+  if (mins < 60) return `${mins}m`
+  const hours = Math.floor(mins / 60)
+  const rem = mins % 60
+  return rem > 0 ? `${hours}h ${rem}m` : `${hours}h`
 }
 
 export default function SessionsPage() {
   const { t } = useTranslation()
   const { message } = AntdApp.useApp()
+  const currentUsername = useAuthStore((s) => s.user?.username)
   const [sessions, setSessions] = useState<UserSession[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -28,6 +42,8 @@ export default function SessionsPage() {
   const [searchInput, setSearchInput] = useState('')
   const [appliedUsername, setAppliedUsername] = useState('')
   const [statusFilter, setStatusFilter] = useState<SessionStatusFilter>('active')
+  const [autoRefresh, setAutoRefresh] = useState(true)
+  const [lastUpdated, setLastUpdated] = useState('')
 
   const pageSize = config.defaultPageSize
 
@@ -42,6 +58,7 @@ export default function SessionsPage() {
       }, signal)
       setSessions(res.sessions ?? [])
       setTotal(res.total ?? 0)
+      setLastUpdated(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }))
     } catch (err) {
       if (!axios.isCancel(err)) {
         message.error(apiError(err))
@@ -59,15 +76,16 @@ export default function SessionsPage() {
     return () => controller.abort()
   }, [load])
 
-  // Auto-refresh every 30s while tab is visible
+  // Auto-refresh every 30s while enabled and tab is visible
   useEffect(() => {
+    if (!autoRefresh) return
     const id = setInterval(() => {
       if (!document.hidden) {
         void load()
       }
     }, REFRESH_INTERVAL)
     return () => clearInterval(id)
-  }, [load])
+  }, [autoRefresh, load])
 
   const handleSearch = (value: string) => {
     const trimmed = value.trim()
@@ -94,7 +112,19 @@ export default function SessionsPage() {
 
   const columns: TableProps<UserSession>['columns'] = [
     { title: t('common.id'), dataIndex: 'id', width: 70 },
-    { title: t('sessions.user'), dataIndex: 'username', ellipsis: true },
+    {
+      title: t('sessions.user'),
+      dataIndex: 'username',
+      ellipsis: true,
+      render: (username: string) => (
+        <Space size={6}>
+          <Typography.Text strong>{username}</Typography.Text>
+          {currentUsername && username === currentUsername && (
+            <Tag color="blue" style={{ margin: 0 }}>{t('sessions.currentUser')}</Tag>
+          )}
+        </Space>
+      ),
+    },
     {
       title: t('sessions.loginSource'),
       dataIndex: 'login_source',
@@ -106,7 +136,7 @@ export default function SessionsPage() {
       title: t('sessions.ip'),
       dataIndex: 'ip',
       ellipsis: true,
-      render: (v) => v || <Typography.Text type="secondary">—</Typography.Text>,
+      render: (v) => v ? <Typography.Text code>{v}</Typography.Text> : <Typography.Text type="secondary">—</Typography.Text>,
     },
     { title: t('sessions.browser'), dataIndex: 'browser', ellipsis: true },
     { title: t('sessions.os'), dataIndex: 'os', ellipsis: true },
@@ -119,8 +149,20 @@ export default function SessionsPage() {
     {
       title: t('sessions.loginAt'),
       key: 'loginAt',
-      width: 170,
-      render: (_, r) => formatTime(r.login_at),
+      width: 185,
+      render: (_, r) => {
+        const dur = r.status === 'active' ? formatDuration(r.login_at) : ''
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.35 }}>
+            <span>{formatTime(r.login_at)}</span>
+            {dur && (
+              <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                {t('sessions.onlineDuration', { duration: dur })}
+              </Typography.Text>
+            )}
+          </div>
+        )
+      },
     },
     {
       title: t('sessions.lastAccessAt'),
@@ -147,9 +189,16 @@ export default function SessionsPage() {
   ]
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
-        <Typography.Title level={4} style={{ margin: 0 }}>{t('sessions.title')}</Typography.Title>
+    <div className="admin-page">
+      <div className="admin-page-header">
+        <div className="admin-page-heading">
+          <Typography.Title level={4} className="admin-page-title">{t('sessions.title')}</Typography.Title>
+          {lastUpdated && (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {t('dashboard.lastUpdated', { time: lastUpdated })}
+            </Typography.Text>
+          )}
+        </div>
         <Space wrap>
           <Select<SessionStatusFilter>
             value={statusFilter}
@@ -172,6 +221,15 @@ export default function SessionsPage() {
             onChange={(e) => setSearchInput(e.target.value)}
             onSearch={handleSearch}
           />
+          <Tooltip title={autoRefresh ? t('sessions.autoRefreshOn') : t('sessions.autoRefreshOff')}>
+            <Button
+              icon={autoRefresh ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
+              type={autoRefresh ? 'default' : 'dashed'}
+              onClick={() => setAutoRefresh((v) => !v)}
+            >
+              {autoRefresh ? t('sessions.autoRefreshOn') : t('sessions.autoRefreshOff')}
+            </Button>
+          </Tooltip>
           <Button icon={<ReloadOutlined />} onClick={() => void load()}>{t('common.refresh')}</Button>
         </Space>
       </div>
@@ -190,7 +248,7 @@ export default function SessionsPage() {
           styles: { item: { borderRadius: 999 } },
         }}
         style={{ borderRadius: 12, overflow: 'hidden' }}
-        scroll={{ x: 900 }}
+        scroll={{ x: 960 }}
       />
     </div>
   )

@@ -1,4 +1,4 @@
-import { Alert, Form, Input, Modal, Typography, message } from 'antd'
+import { Alert, App as AntdApp, Form, Input, Modal, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { authApi } from '../api/auth'
@@ -23,6 +23,7 @@ interface FormValues {
 
 export default function ChangePasswordModal({ open, mustChange, initialPassword, onSuccess, onCancel }: Props) {
   const { t } = useTranslation()
+  const { message } = AntdApp.useApp()
   const [form] = Form.useForm<FormValues>()
   const [loading, setLoading] = useState(false)
 
@@ -67,7 +68,7 @@ export default function ChangePasswordModal({ open, mustChange, initialPassword,
       okText={t('common.save')}
       cancelText={t('common.cancel')}
       cancelButtonProps={mustChange ? { style: { display: 'none' } } : undefined}
-      destroyOnClose={false}
+      destroyOnHidden={false}
     >
       {mustChange && (
         <Alert

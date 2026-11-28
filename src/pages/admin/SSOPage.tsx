@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
-  Alert, Button, Card, Col, Divider, Form, Input, Modal,
-  Popconfirm, Radio, Row, Select, Space, Switch, Table, Tag, Typography,
-  message, type TableProps,
+  Alert, App as AntdApp, Button, Card, Col, Collapse, Divider, Form, Input, Modal,
+  Popconfirm, Radio, Row, Select, Space, Switch, Table, Tag, Tooltip, Typography,
+  type TableProps,
 } from 'antd'
 import {
   PlusOutlined, EditOutlined, DeleteOutlined,
-  CheckCircleOutlined, StopOutlined, KeyOutlined,
+  CheckCircleOutlined, StopOutlined, KeyOutlined, ReloadOutlined,
 } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { ssoApi } from '../../api/sso'
@@ -123,6 +123,7 @@ const FIELDS: Record<ProviderType, FieldDef[]> = {
 // ── Component ──────────────────────────────────────────────────────────────
 export default function SSOPage() {
   const { t } = useTranslation()
+  const { message } = AntdApp.useApp()
   const [providers, setProviders] = useState<SSOProvider[]>([])
   const [loading, setLoading] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
@@ -142,7 +143,7 @@ export default function SSOPage() {
     && hasPermission(`${SVC}/GetSystemSettings`)
     && hasPermission(`${SVC}/UpdateSystemSettings`)
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true)
     try {
       const [list, publicOptions] = await Promise.all([ssoApi.list(true), ssoApi.listPublic()])
@@ -151,9 +152,9 @@ export default function SSOPage() {
     }
     catch (err) { message.error(apiError(err)) }
     finally { setLoading(false) }
-  }
+  }, [message])
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { void load() }, [load])
 
   const handleLocalAuthChange = async (checked: boolean) => {
     if (!checked && !providers.some((p) => p.enabled)) {
@@ -381,13 +382,17 @@ export default function SSOPage() {
     {
       title: t('common.actions'), width: 100,
       render: (_, r) => (
-        <Space>
-          <Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEdit(r)} />
+        <Space size={4}>
+          <Tooltip title={t('sso.edit')}>
+            <Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEdit(r)} />
+          </Tooltip>
           <Popconfirm
             title={t('sso.deleteConfirm', { name: r.name })}
             onConfirm={() => handleDelete(r.id)}
           >
-            <Button type="text" size="small" danger icon={<DeleteOutlined />} />
+            <Tooltip title={t('common.delete')}>
+              <Button type="text" size="small" danger icon={<DeleteOutlined />} />
+            </Tooltip>
           </Popconfirm>
         </Space>
       ),
@@ -397,16 +402,19 @@ export default function SSOPage() {
   const fields = FIELDS[selectedType] ?? []
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <Title level={4} style={{ margin: 0 }}>{t('sso.title')}</Title>
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-          {t('sso.create')}
-        </Button>
+    <div className="admin-page">
+      <div className="admin-page-header">
+        <Title level={4} className="admin-page-title">{t('sso.title')}</Title>
+        <Space wrap>
+          <Button icon={<ReloadOutlined />} onClick={() => void load()}>{t('common.refresh')}</Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            {t('sso.create')}
+          </Button>
+        </Space>
       </div>
 
-      <Card style={{ marginBottom: 16, borderRadius: 10 }}>
-        <Row align="middle" justify="space-between">
+      <Card style={{ borderRadius: 12 }}>
+        <Row align="middle" justify="space-between" gutter={[12, 12]}>
           <Col>
             <Space direction="vertical" size={2}>
               <Text strong>{t('sso.localAuth')}</Text>
@@ -430,11 +438,15 @@ export default function SSOPage() {
         type="info"
         showIcon
         message={t('sso.callbackHint')}
-        description={`${apiOrigin()}/v1/sso/callback/{id}`}
-        style={{ marginBottom: 16, borderRadius: 8 }}
+        description={
+          <Text code copyable style={{ fontSize: 13 }}>
+            {`${apiOrigin()}/v1/sso/callback/{id}`}
+          </Text>
+        }
+        style={{ borderRadius: 10 }}
       />
 
-      <Divider style={{ marginTop: 0 }}>
+      <Divider style={{ margin: '4px 0' }}>
         <Text type="secondary" style={{ fontSize: 13 }}>{t('sso.externalProviders')}</Text>
       </Divider>
 
@@ -445,6 +457,7 @@ export default function SSOPage() {
         loading={loading}
         pagination={false}
         bordered={false}
+        scroll={{ x: 680 }}
         style={{ borderRadius: 12, overflow: 'hidden' }}
       />
 
@@ -460,7 +473,7 @@ export default function SSOPage() {
           <Button key="save" type="primary" onClick={() => form.submit()} loading={submitting}>{t('common.save')}</Button>,
         ].filter(Boolean)}
         width={640}
-        destroyOnClose
+        destroyOnHidden
         styles={{ body: { maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 } }}
       >
         <Form
@@ -573,29 +586,38 @@ export default function SSOPage() {
         </Form>
       </Modal>
 
-      {/* Protocol reference cards */}
-      <Divider style={{ marginTop: 32 }}>{t('sso.reference')}</Divider>
-      <Row gutter={[12, 12]}>
-        {(Object.entries(FIELDS) as [ProviderType, FieldDef[]][]).map(([type, flds]) => (
-          <Col key={type} xs={24} sm={12} lg={8}>
-            <Card
-              size="small"
-              title={<Tag color={TYPE_LABELS[type].color}>{TYPE_LABELS[type].label}</Tag>}
-              style={{ borderRadius: 10 }}
-            >
-              <Paragraph style={{ margin: 0, fontSize: 12 }}>
-                {flds.filter((f) => f.required).map((f) => (
-                  <div key={f.key}>
-                    <Text type="secondary">• </Text>
-                    <Text strong style={{ fontSize: 12 }}>{f.label}</Text>
-                    {f.hint && <Text type="secondary" style={{ fontSize: 11 }}> ({f.hint})</Text>}
-                  </div>
+      {/* Protocol reference cards (collapsible so providers stay front-and-center) */}
+      <Collapse
+        items={[
+          {
+            key: 'reference',
+            label: <Text strong>{t('sso.reference')}</Text>,
+            children: (
+              <Row gutter={[12, 12]}>
+                {(Object.entries(FIELDS) as [ProviderType, FieldDef[]][]).map(([type, flds]) => (
+                  <Col key={type} xs={24} sm={12} lg={8}>
+                    <Card
+                      size="small"
+                      title={<Tag color={TYPE_LABELS[type].color}>{TYPE_LABELS[type].label}</Tag>}
+                      style={{ borderRadius: 10 }}
+                    >
+                      <Paragraph style={{ margin: 0, fontSize: 12 }}>
+                        {flds.filter((f) => f.required).map((f) => (
+                          <div key={f.key}>
+                            <Text type="secondary">• </Text>
+                            <Text strong style={{ fontSize: 12 }}>{f.label}</Text>
+                            {f.hint && <Text type="secondary" style={{ fontSize: 11 }}> ({f.hint})</Text>}
+                          </div>
+                        ))}
+                      </Paragraph>
+                    </Card>
+                  </Col>
                 ))}
-              </Paragraph>
-            </Card>
-          </Col>
-        ))}
-      </Row>
+              </Row>
+            ),
+          },
+        ]}
+      />
     </div>
   )
 }
