@@ -139,9 +139,9 @@
   -webkit-backdrop-filter: blur(4px) !important;
 }
 .ant-modal-content {
-  background: var(--glass-bg) !important;
-  backdrop-filter: blur(64px) saturate(var(--glass-saturate)) !important;
-  -webkit-backdrop-filter: blur(64px) saturate(var(--glass-saturate)) !important;
+  background: var(--glass-bg-elevated) !important;
+  backdrop-filter: blur(40px) saturate(var(--glass-saturate)) !important;
+  -webkit-backdrop-filter: blur(40px) saturate(var(--glass-saturate)) !important;
   border: 1px solid var(--glass-border) !important;
   border-radius: var(--glass-radius-lg) !important;
   box-shadow:
@@ -171,9 +171,9 @@
 .ant-dropdown .ant-dropdown-menu,
 .ant-select-dropdown,
 .ant-picker-dropdown .ant-picker-panel-container {
-  background: var(--glass-bg) !important;
-  backdrop-filter: blur(48px) saturate(var(--glass-saturate)) !important;
-  -webkit-backdrop-filter: blur(48px) saturate(var(--glass-saturate)) !important;
+  background: var(--glass-bg-elevated) !important;
+  backdrop-filter: blur(36px) saturate(var(--glass-saturate)) !important;
+  -webkit-backdrop-filter: blur(36px) saturate(var(--glass-saturate)) !important;
   border: 1px solid var(--glass-border) !important;
   border-radius: var(--glass-radius-md) !important;
   box-shadow: var(--glass-shadow) !important;
@@ -413,7 +413,7 @@
 
 /* ── DRAWER ── */
 .ant-drawer-content {
-  background: var(--glass-bg) !important;
+  background: var(--glass-bg-elevated) !important;
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) !important;
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) !important;
   border-left: 1px solid var(--glass-border) !important;
@@ -510,9 +510,9 @@
 
 /* ── POPCONFIRM / POPOVER ── */
 .ant-popover-content .ant-popover-inner {
-  background: var(--glass-bg) !important;
-  backdrop-filter: blur(48px) saturate(var(--glass-saturate)) !important;
-  -webkit-backdrop-filter: blur(48px) saturate(var(--glass-saturate)) !important;
+  background: var(--glass-bg-elevated) !important;
+  backdrop-filter: blur(36px) saturate(var(--glass-saturate)) !important;
+  -webkit-backdrop-filter: blur(36px) saturate(var(--glass-saturate)) !important;
   border: 1px solid var(--glass-border) !important;
   box-shadow: var(--glass-shadow) !important;
   border-radius: var(--glass-radius-md) !important;

@@ -1,5 +1,37 @@
 /* ── ADMIN WORKSPACE SHARED UX & RESPONSIVE STYLES ── */
 
+/* Solid / frosted sticky shell surfaces — zero scroll bleed-through */
+.admin-sider.ant-layout-sider,
+.admin-user-dock {
+  background: var(--ant-color-bg-container, var(--theme-bg-surface)) !important;
+  border-right: 1px solid var(--ant-color-border-secondary, var(--glass-border));
+}
+
+.admin-header.ant-layout-header {
+  position: sticky;
+  top: 0;
+  z-index: 99;
+  height: 56px;
+  line-height: 56px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--ant-color-bg-container, var(--theme-bg-surface)) !important;
+  border-bottom: 1px solid var(--ant-color-border-secondary, var(--glass-border));
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+
+:root[data-theme-preset="glass"] .admin-sider.ant-layout-sider,
+:root[data-theme-preset="glass"] .admin-user-dock,
+:root[data-theme-preset="glass"] .admin-header.ant-layout-header {
+  background: var(--glass-bg-elevated) !important;
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border-color: var(--glass-border);
+}
+
 .admin-page {
   display: flex;
   flex-direction: column;
@@ -89,10 +121,12 @@
 }
 
 .org-pane {
+  position: sticky;
+  top: 72px;
   display: flex;
   flex-direction: column;
-  min-height: 600px;
-  max-height: calc(100vh - 152px);
+  min-height: 560px;
+  max-height: calc(100vh - 88px);
   border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--ant-color-border-secondary, var(--glass-border));
@@ -780,7 +814,7 @@
 /* ── STICKY SAVE BAR ── */
 .admin-sticky-bar {
   position: sticky;
-  bottom: 12px;
+  bottom: 0;
   z-index: 20;
   display: flex;
   align-items: center;
@@ -788,12 +822,18 @@
   gap: 12px;
   flex-wrap: wrap;
   padding: 12px 16px;
-  border-radius: 12px;
-  border: 1px solid var(--glass-border);
-  background: var(--ant-color-bg-elevated, var(--glass-bg));
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+  border-radius: 12px 12px 0 0;
+  border: 1px solid var(--ant-color-border-secondary, var(--glass-border));
+  border-bottom: none;
+  background: var(--ant-color-bg-elevated, var(--theme-bg-surface));
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.08);
+}
+
+:root[data-theme-preset="glass"] .admin-sticky-bar {
+  background: var(--glass-bg-elevated);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-color: var(--glass-border);
 }
 
 /* ── RESPONSIVE ── */
@@ -804,6 +844,7 @@
 
   .admin-users-split .org-pane,
   .admin-users-split .temperate-org-tree-pane {
+    position: static;
     min-height: 240px !important;
     max-height: 360px;
   }

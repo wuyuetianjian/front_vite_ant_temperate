@@ -381,12 +381,10 @@ export default function AdminLayout() {
             width={SIDER_WIDTH}
             collapsedWidth={SIDER_COLLAPSED_WIDTH}
             collapsed={collapsed}
-            className="glass"
+            className="admin-sider"
             style={{
               position: 'fixed', left: 0, top: 0, bottom: USER_DOCK_HEIGHT, zIndex: 100,
-              background: 'transparent',
-              borderRight: '1px solid var(--glass-border)',
-              borderBottom: '1px solid var(--glass-border)',
+              borderBottom: '1px solid var(--ant-color-border-secondary, var(--glass-border))',
               borderRadius: 0,
               overflow: 'hidden',
             }}
@@ -413,7 +411,7 @@ export default function AdminLayout() {
           {/* Profile dock intentionally outside the navigation container */}
           <Tooltip title={collapsed ? `${displayName} · ${t('nav.profile')}` : undefined} placement="right">
             <div
-              className="glass"
+              className="admin-user-dock"
               style={{
                 position: 'fixed',
                 left: 0,
@@ -423,7 +421,6 @@ export default function AdminLayout() {
                 height: USER_DOCK_HEIGHT,
                 padding: collapsed ? 0 : '0 12px',
                 borderRadius: 0,
-                borderRight: '1px solid var(--glass-border)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: collapsed ? 'center' : 'flex-start',
@@ -489,20 +486,8 @@ export default function AdminLayout() {
         transition: 'margin-left 0.2s',
         background: 'transparent',
       }}>
-        {/* Floating glass header */}
-        <Header
-          className="glass"
-          style={{
-            position: 'sticky', top: 8, zIndex: 99,
-            height: 52, lineHeight: '52px',
-            margin: '8px 16px 0',
-            padding: '0 14px',
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            gap: 12,
-            background: 'transparent',
-            borderRadius: 'var(--glass-radius-lg)',
-          }}
-        >
+        {/* Flush sticky header (zero top/side gaps, opaque or high-opacity frosted background) */}
+        <Header className="admin-header">
           <Space size={10} style={{ minWidth: 0 }}>
             <Tooltip title={t('nav.toggleSidebar')}>
               <Button

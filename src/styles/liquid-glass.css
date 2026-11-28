@@ -5,12 +5,13 @@
   --wallpaper-url: none;
 
   /* Glass material */
-  --glass-blur: 48px;
+  --glass-blur: 32px;
   --glass-saturate: 180%;
-  --glass-bg: rgba(255, 255, 255, 0.18);
-  --glass-border: rgba(255, 255, 255, 0.40);
-  --glass-specular: rgba(255, 255, 255, 0.70);
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
+  --glass-bg: rgba(255, 255, 255, 0.52);
+  --glass-bg-elevated: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(255, 255, 255, 0.45);
+  --glass-specular: rgba(255, 255, 255, 0.72);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.10), 0 2px 8px rgba(0, 0, 0, 0.05);
 
   /* Border radius scale */
   --glass-radius-sm: 12px;
@@ -30,8 +31,9 @@
 }
 
 [data-theme="dark"] {
-  --glass-bg:             rgba(0, 0, 0, 0.28);
-  --glass-border:         rgba(255, 255, 255, 0.12);
+  --glass-bg:             rgba(14, 20, 36, 0.58);
+  --glass-bg-elevated:    rgba(14, 20, 36, 0.88);
+  --glass-border:         rgba(255, 255, 255, 0.14);
   --glass-specular:       rgba(255, 255, 255, 0.22);
   --glass-shadow:         0 8px 32px rgba(0, 0, 0, 0.50), 0 2px 8px rgba(0, 0, 0, 0.30);
   --glass-text-primary:   rgba(255, 255, 255, 0.90);
@@ -132,6 +134,7 @@
 :root:not([data-theme-preset="glass"]) {
   --glass-blur: 0px;
   --glass-bg: var(--theme-bg-surface);
+  --glass-bg-elevated: var(--theme-bg-surface);
   --glass-border: var(--theme-border);
   --glass-specular: transparent;
   --glass-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
