@@ -14,13 +14,13 @@ interface OrgChartViewProps {
   subtreeCounts: Map<number, number>
   resolveLeader: (unit: OrganizationUnit) => User | null
   canDropOrgInside: (target: OrganizationUnit) => { valid: boolean; reason?: 'disabled' | 'invalid' }
-  onOrgDragStart: (unit: OrganizationUnit, event: ReactDragEvent<HTMLDivElement>) => void
+  onOrgDragStart?: (unit: OrganizationUnit, event: ReactDragEvent<HTMLDivElement>) => void
   onOrgDragEnd: () => void
   onOrgDropInside: (target: OrganizationUnit, event: ReactDragEvent<HTMLDivElement>) => void
   onSelect: (unit: OrganizationUnit) => void
-  onViewMembers: (unit: OrganizationUnit) => void
-  onCreateChild: (unit: OrganizationUnit) => void
-  onEdit: (unit: OrganizationUnit) => void
+  onViewMembers?: (unit: OrganizationUnit) => void
+  onCreateChild?: (unit: OrganizationUnit) => void
+  onEdit?: (unit: OrganizationUnit) => void
 }
 
 function userLabel(user?: User | null) {
@@ -56,14 +56,14 @@ function OrgChartNode({
   resolveLeader: (unit: OrganizationUnit) => User | null
   canDropOrgInside: (target: OrganizationUnit) => { valid: boolean; reason?: 'disabled' | 'invalid' }
   onHoverTarget: (id: number | null) => void
-  onOrgDragStart: (unit: OrganizationUnit, event: ReactDragEvent<HTMLDivElement>) => void
+  onOrgDragStart?: (unit: OrganizationUnit, event: ReactDragEvent<HTMLDivElement>) => void
   onOrgDragEnd: () => void
   onOrgDropInside: (target: OrganizationUnit, event: ReactDragEvent<HTMLDivElement>) => void
   onToggleCollapse: (id: number) => void
   onSelect: (unit: OrganizationUnit) => void
-  onViewMembers: (unit: OrganizationUnit) => void
-  onCreateChild: (unit: OrganizationUnit) => void
-  onEdit: (unit: OrganizationUnit) => void
+  onViewMembers?: (unit: OrganizationUnit) => void
+  onCreateChild?: (unit: OrganizationUnit) => void
+  onEdit?: (unit: OrganizationUnit) => void
 }) {
   const { t } = useTranslation()
   const { token } = antdTheme.useToken()
@@ -71,7 +71,7 @@ function OrgChartNode({
   const hasChildren = children.length > 0
   const isCollapsed = collapsedIDs.has(unit.id)
   const isSelected = selectedID === unit.id
-  const canDrag = !unit.system && unit.parent_id > 0
+  const canDrag = !unit.system && unit.parent_id > 0 && Boolean(onOrgDragStart)
   const isDraggingThis = draggingOrgID === unit.id
   const isHoverTarget = draggingOrgID !== null && hoverTargetID === unit.id
   const dropCheck = isHoverTarget ? canDropOrgInside(unit) : null
@@ -96,7 +96,7 @@ function OrgChartNode({
         onDragStart={(e) => {
           if (!canDrag) return
           e.stopPropagation()
-          onOrgDragStart(unit, e)
+          onOrgDragStart?.(unit, e)
         }}
         onDragEnd={(e) => {
           e.stopPropagation()
@@ -175,7 +175,7 @@ function OrgChartNode({
         </div>
 
         <div className="org-chart-card-actions">
-          <Button
+          {onViewMembers && <Button
             type="link"
             size="small"
             style={{ padding: '0 4px', fontSize: 11, height: 22 }}
@@ -185,8 +185,8 @@ function OrgChartNode({
             }}
           >
             {t('organizations.openMembers')}
-          </Button>
-          <Tooltip title={t('organizations.createChild')}>
+          </Button>}
+          {onCreateChild && <Tooltip title={t('organizations.createChild')}>
             <Button
               type="text"
               size="small"
@@ -194,11 +194,11 @@ function OrgChartNode({
               style={{ width: 22, height: 22, padding: 0 }}
               onClick={(e) => {
                 e.stopPropagation()
-                onCreateChild(unit)
+                onCreateChild?.(unit)
               }}
             />
-          </Tooltip>
-          <Tooltip title={t('common.edit')}>
+          </Tooltip>}
+          {onEdit && <Tooltip title={t('common.edit')}>
             <Button
               type="text"
               size="small"
@@ -206,10 +206,10 @@ function OrgChartNode({
               style={{ width: 22, height: 22, padding: 0 }}
               onClick={(e) => {
                 e.stopPropagation()
-                onEdit(unit)
+                onEdit?.(unit)
               }}
             />
-          </Tooltip>
+          </Tooltip>}
         </div>
       </div>
 

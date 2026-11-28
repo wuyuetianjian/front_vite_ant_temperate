@@ -172,7 +172,7 @@ export default function AdminLayout() {
     return 'dashboard'
   })()
 
-  const canUsers = hasPermission(`${SVC}/ListUsers`)
+  const canUsers = [`${SVC}/ListUsers`, `${SVC}/ListOrganizationUnits`, `${SVC}/ListOrganizationTree`].some(hasPermission)
   const canServiceAccounts = hasPermission(`${SVC}/ListServiceAccounts`)
   const canRoles = hasPermission(`${SVC}/ListRoles`)
   const canPermissions = hasPermission(`${SVC}/ListPermissions`)

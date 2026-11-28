@@ -27,7 +27,7 @@ interface OrgTreeProps {
   onSelect: (unit: OrganizationUnit) => void
   onToggleExpand: (id: number) => void
   onContextMenu: (unit: OrganizationUnit, event: ReactMouseEvent<HTMLDivElement>) => void
-  onOrgDragStart: (unit: OrganizationUnit, event: ReactDragEvent<HTMLDivElement>) => void
+  onOrgDragStart?: (unit: OrganizationUnit, event: ReactDragEvent<HTMLDivElement>) => void
   onOrgDragEnd: () => void
   onDragOver: (unit: OrganizationUnit, event: ReactDragEvent<HTMLDivElement>) => void
   onDragLeave: (unit: OrganizationUnit) => void
@@ -75,8 +75,9 @@ function OrgTreeBranch({
   const hasChildren = children.length > 0
   const isExpanded = hasChildren && expandedKeys.has(unit.id)
   const isSelected = selectedID === unit.id
+  const menuItems = buildMenuItems(unit)
   const isRoot = unit.system || !unit.parent_id
-  const canDragOrg = !isRoot
+  const canDragOrg = !isRoot && Boolean(onOrgDragStart)
   const isDraggingThis = draggingOrgID === unit.id
   const isTarget = dropState?.targetID === unit.id
 
@@ -124,7 +125,7 @@ function OrgTreeBranch({
         onDragStart={(event) => {
           if (!canDragOrg) return
           event.stopPropagation()
-          onOrgDragStart(unit, event)
+          onOrgDragStart?.(unit, event)
         }}
         onDragEnd={(event) => {
           event.stopPropagation()
@@ -187,25 +188,27 @@ function OrgTreeBranch({
             <Tooltip title={t('organizations.countTooltip', { direct: directCount, total: totalCount })}>
               <span className="org-node-count">{totalCount}</span>
             </Tooltip>
-            <Dropdown
-              trigger={['click']}
-              menu={{
-                items: buildMenuItems(unit),
-                onClick: ({ key, domEvent }) => {
-                  domEvent.stopPropagation()
-                  onNodeAction(unit, key)
-                },
-              }}
-            >
-              <Button
-                type="text"
-                size="small"
-                className="org-node-more"
-                icon={<MoreOutlined />}
-                onClick={(event) => event.stopPropagation()}
-                style={{ width: 22, height: 22, padding: 0 }}
-              />
-            </Dropdown>
+            {Boolean(menuItems?.length) && (
+              <Dropdown
+                trigger={['click']}
+                menu={{
+                  items: menuItems,
+                  onClick: ({ key, domEvent }) => {
+                    domEvent.stopPropagation()
+                    onNodeAction(unit, key)
+                  },
+                }}
+              >
+                <Button
+                  type="text"
+                  size="small"
+                  className="org-node-more"
+                  icon={<MoreOutlined />}
+                  onClick={(event) => event.stopPropagation()}
+                  style={{ width: 22, height: 22, padding: 0 }}
+                />
+              </Dropdown>
+            )}
           </>
         )}
       </div>

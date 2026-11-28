@@ -2,6 +2,12 @@ import axios from 'axios'
 import config from '../config'
 import { resetAuth } from '../store/auth'
 
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    skipForbiddenRedirect?: boolean
+  }
+}
+
 const client = axios.create({
   baseURL: config.apiBaseUrl,
   headers: { 'Content-Type': 'application/json' },
@@ -29,7 +35,7 @@ client.interceptors.response.use(
         if (window.location.pathname !== '/403') {
           window.location.replace('/403?reason=disabled')
         }
-      } else if (window.location.pathname !== '/403' && !window.location.pathname.startsWith('/login')) {
+      } else if (!err.config?.skipForbiddenRedirect && window.location.pathname !== '/403' && !window.location.pathname.startsWith('/login')) {
         window.location.replace('/403')
       }
     }

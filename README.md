@@ -155,6 +155,16 @@ and are not reset from this page. User creation and editing include organization
 selection plus organization-scoped role grants. Organizations with users in
 themselves or any child organization cannot be deleted.
 
+To grant a role to department members, select the department in **Users and
+Organizations** and open **Department grants**. Choose a role and optionally
+include subdepartments. The role applies to user and organization reads within
+that scope. Transfers and revocations take effect on subsequent requests.
+Configuring grants requires the corresponding global permissions.
+
+Enable **Organization structure is managed externally** in **System Settings**
+to make the entire organization tree read-only. Administrators can still browse
+the tree and members and manage department grants.
+
 The Online Sessions page shows each session's login source with the same
 `SSO name (PROTOCOL)` format. Existing sessions created before this field was
 added may show an empty value until the user logs in again.

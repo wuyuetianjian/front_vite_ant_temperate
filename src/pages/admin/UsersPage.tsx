@@ -26,8 +26,12 @@ import { apiError } from '../../api/client'
 import { useSystemSettingsStore } from '../../store/systemSettings'
 import OrgTree, { type OrgDropPosition, type OrgDropState } from '../../components/OrgTree'
 import OrgChartView from '../../components/OrgChartView'
+import DepartmentGrantsModal from '../../components/DepartmentGrantsModal'
+import { useAuthStore } from '../../store/auth'
 import config from '../../config'
 import type { User, Role, SSOProvider, OrganizationUnit } from '../../types'
+
+const SVC = '/temperate.v1.TemperateService'
 
 type FormMode = 'create' | 'edit'
 type UserColumn = NonNullable<TableProps<User>['columns']>[number] & {
@@ -260,10 +264,6 @@ function normalizeOrganizationUnits(items: OrganizationUnit[]): OrganizationUnit
   }))
 }
 
-function hasNestedOrganizations(items: OrganizationUnit[]): boolean {
-  return items.some((unit) => (unit.children ?? []).length > 0 || hasNestedOrganizations(unit.children ?? []))
-}
-
 function sortOrganizationTree(items: OrganizationUnit[]): OrganizationUnit[] {
   return [...items]
     .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id)
@@ -307,25 +307,37 @@ function mergeOrganizationIntoTree(items: OrganizationUnit[], updated: Organizat
   })
 }
 
-async function loadOrganizationTreeData(): Promise<OrganizationUnit[]> {
-  const treeReply = await organizationsApi.tree({ include_disabled: true })
-  const treeOrganizations = normalizeOrganizationUnits(treeReply.organizations ?? [])
-  if (treeOrganizations.length !== 1 || hasNestedOrganizations(treeOrganizations)) {
+async function loadOrganizationTreeData(canReadTree: boolean, canList: boolean, scoped: boolean): Promise<OrganizationUnit[]> {
+  const [treeReply, firstPage] = await Promise.all([
+    canReadTree ? organizationsApi.tree({ include_disabled: true }) : null,
+    canList && (!scoped || !canReadTree) ? organizationsApi.list({
+      include_disabled: true,
+      page_size: 100,
+      page_token: 0,
+    }) : null,
+  ])
+  const treeOrganizations = sortOrganizationTree(normalizeOrganizationUnits(treeReply?.organizations ?? []))
+  const treeCount = countOrganizations(treeOrganizations)
+
+  // If the tree endpoint returned all organizations, use it directly.
+  if (!firstPage || treeCount >= (firstPage.total ?? 0)) {
     return treeOrganizations
   }
 
-  const organizations: OrganizationUnit[] = []
-  let total = Number.POSITIVE_INFINITY
-  let pageToken = 0
-  while (organizations.length < total) {
+  // Fallback: rebuild the complete hierarchy from paginated flat list when tree is incomplete.
+  const organizations: OrganizationUnit[] = [...(firstPage.organizations ?? [])]
+  const total = firstPage.total
+  let pageToken = organizations.length
+  while (organizations.length < total && pageToken < total) {
     const reply = await organizationsApi.list({
       include_disabled: true,
-      page_size: config.defaultPageSize,
+      page_size: 100,
       page_token: pageToken,
     })
-    organizations.push(...(reply.organizations ?? []))
-    total = reply.total
-    pageToken += config.defaultPageSize
+    const batch = reply.organizations ?? []
+    if (batch.length === 0) break
+    organizations.push(...batch)
+    pageToken += batch.length
   }
 
   return rebuildOrganizationTree(organizations)
@@ -365,6 +377,29 @@ function normalizeExpandedKeys(keys: TreeKey[], items: OrganizationUnit[], selec
 export default function UsersPage() {
   const { t } = useTranslation()
   const { message, modal } = AntdApp.useApp()
+  const [grantDepartment, setGrantDepartment] = useState<OrganizationUnit | null>(null)
+  const canListUsers = useAuthStore((state) => state.hasPermission(`${SVC}/ListUsers`))
+  const hasDepartmentPermissions = useAuthStore((state) => Boolean(state.user?.department_operations?.length))
+  const canEditUsers = useAuthStore((state) => [
+    'UpdateUser', 'DeleteUser', 'ResetUserPassword', 'AdminResetUser2FA',
+  ].some((operation) => state.hasPermission(`${SVC}/${operation}`)))
+  const canMoveUsers = useAuthStore((state) => state.hasPermission(`${SVC}/AssignUserOrganization`))
+  const canEditOrganizations = useAuthStore((state) => [
+    'CreateOrganizationUnit', 'UpdateOrganizationUnit', 'DeleteOrganizationUnit',
+  ].some((operation) => state.hasPermission(`${SVC}/${operation}`)))
+  const canDeleteAuthSource = useAuthStore((state) => state.hasPermission(`${SVC}/DeleteUserAuthSource`))
+  const showUserActions = !hasDepartmentPermissions || canEditUsers
+  const organizationsLocked = useAuthStore((state) => Boolean(state.user?.organization_external_managed))
+  const showOrganizationActions = !organizationsLocked && (!hasDepartmentPermissions || canEditOrganizations)
+  const allowUserMove = !organizationsLocked && (!hasDepartmentPermissions || canMoveUsers)
+  const canListGrants = useAuthStore((state) => state.hasPermission(`${SVC}/ListDepartmentGrants`))
+  const canSetGrants = useAuthStore((state) => state.hasPermission(`${SVC}/SetDepartmentGrant`))
+  const canRevokeGrants = useAuthStore((state) => state.hasPermission(`${SVC}/DeleteDepartmentGrant`))
+  const canCreateUser = useAuthStore((state) => state.hasPermission(`${SVC}/CreateUser`))
+  const canListRoles = useAuthStore((state) => state.hasPermission(`${SVC}/ListRoles`))
+  const canListSSO = useAuthStore((state) => state.hasPermission(`${SVC}/ListSSOProviders`))
+  const canListOrganizations = useAuthStore((state) => state.hasPermission(`${SVC}/ListOrganizationUnits`))
+  const canReadOrganizationTree = useAuthStore((state) => state.hasPermission(`${SVC}/ListOrganizationTree`))
   const [users, setUsers] = useState<User[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -378,7 +413,8 @@ export default function UsersPage() {
   const [organizations, setOrganizations] = useState<OrganizationUnit[]>([])
   const [selectedOrganizationID, setSelectedOrganizationID] = useState<number | null>(null)
   const [expandedOrganizationKeys, setExpandedOrganizationKeys] = useState<TreeKey[]>([])
-  const [viewMode, setViewMode] = useState<'members' | 'chart'>('members')
+  const [preferredView, setViewMode] = useState<'members' | 'chart'>('members')
+  const viewMode = canListUsers ? preferredView : 'chart'
   const [includeDescendants, setIncludeDescendants] = useState(true)
   const [draggingUser, setDraggingUser] = useState<User | null>(null)
   const [draggingOrg, setDraggingOrg] = useState<OrganizationUnit | null>(null)
@@ -555,6 +591,7 @@ export default function UsersPage() {
     orgID = selectedOrganizationID,
     descendants = includeDescendants,
   ) => {
+    if (!canListUsers) return
     setLoading(true)
     try {
       const params: {
@@ -580,7 +617,7 @@ export default function UsersPage() {
     } finally {
       setLoading(false)
     }
-  }, [includeDescendants, message, page, pageSize, selectedOrganizationID, tableSearch])
+  }, [canListUsers, includeDescendants, message, page, pageSize, selectedOrganizationID, tableSearch])
 
   const loadUserChoices = useCallback(async () => {
     const nextUsers: User[] = []
@@ -598,12 +635,16 @@ export default function UsersPage() {
   const loadOrganizationsForSelection = useCallback(async (selectedID: number | null) => {
     setOrganizationLoading(true)
     try {
-      const nextOrganizations = await loadOrganizationTreeData()
+      const nextOrganizations = await loadOrganizationTreeData(canReadOrganizationTree, canListOrganizations, hasDepartmentPermissions)
       setOrganizations(nextOrganizations)
       setExpandedOrganizationKeys((currentKeys) => {
         return normalizeExpandedKeys([...currentKeys, ...expandableOrganizationKeys(nextOrganizations)], nextOrganizations, selectedID)
       })
-      if (!selectedID) {
+      if (!selectedID || !findOrganization(nextOrganizations, selectedID)) {
+        if (hasDepartmentPermissions && canListUsers) {
+          setSelectedOrganizationID(null)
+          return
+        }
         const root = nextOrganizations.find((unit) => unit.code === 'root') ?? nextOrganizations[0]
         if (root) {
           setSelectedOrganizationID(root.id)
@@ -614,7 +655,7 @@ export default function UsersPage() {
     } finally {
       setOrganizationLoading(false)
     }
-  }, [message])
+  }, [canListOrganizations, canListUsers, canReadOrganizationTree, hasDepartmentPermissions, message])
 
   const loadOrganizations = useCallback(() => {
     return loadOrganizationsForSelection(selectedOrganizationIDRef.current)
@@ -923,7 +964,7 @@ export default function UsersPage() {
     await moveOrganizationByDrag(sourceOrg, target, 'inside')
   }, [draggingOrg, moveOrganizationByDrag, organizations])
 
-  const buildNodeMenuItems = useCallback((unit: OrganizationUnit): MenuProps['items'] => [
+  const buildNodeMenuItems = useCallback((unit: OrganizationUnit): MenuProps['items'] => showOrganizationActions ? [
     {
       key: 'create-child',
       icon: <PlusOutlined />,
@@ -948,14 +989,15 @@ export default function UsersPage() {
       danger: true,
       disabled: unit.system,
     },
-  ], [t])
+  ] : [], [showOrganizationActions, t])
 
   const handleNodeAction = useCallback((unit: OrganizationUnit, key: string) => {
+    if (!showOrganizationActions) return
     if (key === 'create-child') openCreateOrganization(unit.id)
     else if (key === 'edit') openEditOrganization(unit)
     else if (key === 'move-parent') openMoveOrganization(unit)
     else if (key === 'delete') confirmDeleteOrganization(unit)
-  }, [confirmDeleteOrganization, openCreateOrganization, openEditOrganization, openMoveOrganization])
+  }, [confirmDeleteOrganization, openCreateOrganization, openEditOrganization, openMoveOrganization, showOrganizationActions])
 
   const handleToggleTreeExpand = useCallback((id: number) => {
     setExpandedOrganizationKeys((prev) => {
@@ -974,11 +1016,13 @@ export default function UsersPage() {
 
   useEffect(() => { load() }, [load])
   useEffect(() => {
-    rolesApi.list({ page_size: 100 }).then((r) => setRoles(r.roles)).catch(() => setRoles([]))
-    ssoApi.list(true).then(setSsoProviders).catch(() => setSsoProviders([]))
+    if (canListRoles) rolesApi.list({ page_size: 100 }).then((r) => setRoles(r.roles)).catch(() => setRoles([]))
+    if (canListSSO) ssoApi.list(true).then(setSsoProviders).catch(() => setSsoProviders([]))
     loadOrganizations()
-    loadUserChoices().catch((err) => message.error(apiError(err)))
-  }, [loadOrganizations, loadUserChoices, message])
+    if (canListUsers && (showUserActions || showOrganizationActions || allowUserMove)) {
+      loadUserChoices().catch((err) => message.error(apiError(err)))
+    }
+  }, [allowUserMove, canListRoles, canListSSO, canListUsers, loadOrganizations, loadUserChoices, message, showOrganizationActions, showUserActions])
 
   const openCreate = () => {
     setMode('create')
@@ -1022,7 +1066,7 @@ export default function UsersPage() {
           display_name: values.display_name,
           disabled: values.disabled,
           role_ids: values.role_ids ?? [],
-          organization_unit_id: values.organization_unit_id ?? selectedOrganizationID ?? rootOrganizationID,
+          organization_unit_id: organizationsLocked ? undefined : values.organization_unit_id ?? selectedOrganizationID ?? rootOrganizationID,
           manager_user_id: values.manager_user_id,
         })
         const scopes = normalizeRoleScopes(values.role_scopes)
@@ -1045,7 +1089,7 @@ export default function UsersPage() {
         const after: Record<string, unknown> = {
           display_name: values.display_name ?? '',
           disabled: values.disabled ?? false,
-          organization_unit_id: values.organization_unit_id ?? rootOrganizationID ?? 0,
+          organization_unit_id: organizationsLocked ? editing.organization_unit_id ?? 0 : values.organization_unit_id ?? rootOrganizationID ?? 0,
           manager_user_id: values.manager_user_id ?? 0,
           roles: afterRoles,
           role_scopes: formRoleScopeLabels(values.role_scopes ?? []),
@@ -1065,7 +1109,7 @@ export default function UsersPage() {
           display_name: values.display_name,
           disabled: values.disabled,
           role_ids: values.role_ids ?? [],
-          organization_unit_id: values.organization_unit_id ?? selectedOrganizationID ?? rootOrganizationID,
+          organization_unit_id: organizationsLocked ? undefined : values.organization_unit_id ?? selectedOrganizationID ?? rootOrganizationID,
           manager_user_id: values.manager_user_id,
         }, detail)
         await usersApi.setRoleScopes(editing.id, normalizeRoleScopes(values.role_scopes))
@@ -1332,7 +1376,7 @@ export default function UsersPage() {
       render: (_: unknown, record: User) => {
         const colorMap: Record<string, string> = { local: 'default', ldap: 'cyan', oidc: 'geekblue', saml1: 'purple', saml2: 'purple' }
         const sources = record.auth_sources?.length ? record.auth_sources : [record.source || 'local']
-        const canDeleteSource = sources.length > 1
+        const canDeleteSource = sources.length > 1 && (!hasDepartmentPermissions || canDeleteAuthSource)
         return (
           <Space size={4} wrap style={{ maxWidth: '100%' }}>
             {sources.map((src) => (
@@ -1439,7 +1483,9 @@ export default function UsersPage() {
     },
   ]
 
-  const columns = baseColumns.map((column) => {
+  const visibleColumns = baseColumns.filter((column) =>
+    (column.key !== 'actions' || showUserActions) && (column.key !== 'drag' || allowUserMove))
+  const columns = visibleColumns.map((column) => {
     const width = columnWidths[column.key] ?? DEFAULT_COLUMN_WIDTHS[column.key] ?? 120
     const minWidth = column.minWidth ?? 80
     return {
@@ -1453,7 +1499,7 @@ export default function UsersPage() {
     }
   }) as TableProps<User>['columns']
 
-  const tableScrollX = baseColumns.reduce((sum, column) => {
+  const tableScrollX = visibleColumns.reduce((sum, column) => {
     return sum + (columnWidths[column.key] ?? DEFAULT_COLUMN_WIDTHS[column.key] ?? 120)
   }, 48)
 
@@ -1467,18 +1513,26 @@ export default function UsersPage() {
           <Button icon={<ReloadOutlined />} onClick={() => { loadOrganizations(); load() }}>
             {t('common.refresh')}
           </Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-            {t('users.createUser')}
-          </Button>
+          {canListGrants && selectedOrganization && (
+            <Button icon={<SafetyCertificateOutlined />} onClick={() => setGrantDepartment(selectedOrganization)}>
+              {t('organizations.departmentGrants.action')}
+            </Button>
+          )}
+          {canCreateUser && (
+            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+              {t('users.createUser')}
+            </Button>
+          )}
         </Space>
       </div>
 
+      {organizationsLocked && <Alert type="info" showIcon title={t('organizations.externalReadOnly')} />}
       <div className="admin-users-split">
         {/* ── LEFT: ORGANIZATION ARCHITECTURE PANE ── */}
         <section
           className="glass org-pane temperate-org-tree-pane"
           onContextMenu={(event) => {
-            if (event.target !== event.currentTarget) return
+            if (!showOrganizationActions || event.target !== event.currentTarget) return
             event.preventDefault()
             setOrganizationContextMenu({
               open: true,
@@ -1509,14 +1563,14 @@ export default function UsersPage() {
                   }}
                 />
               </Tooltip>
-              <Tooltip title={t('organizations.create')}>
+              {showOrganizationActions && <Tooltip title={t('organizations.create')}>
                 <Button
                   type="text"
                   size="small"
                   icon={<PlusOutlined />}
                   onClick={() => openCreateOrganization(selectedOrganizationID ?? undefined)}
                 />
-              </Tooltip>
+              </Tooltip>}
             </Space>
           </div>
 
@@ -1531,13 +1585,13 @@ export default function UsersPage() {
             />
           </div>
 
-          {draggingUser && (
+          {allowUserMove && draggingUser && (
             <div className="org-pane-drag-banner">
               {t('organizations.dragHint', { name: userName(draggingUser) })}
             </div>
           )}
 
-          {draggingOrg && (
+          {showOrganizationActions && draggingOrg && (
             <div className="org-pane-drag-banner">
               {t('organizations.dragOrgHint', {
                 name: draggingOrg.name,
@@ -1549,7 +1603,7 @@ export default function UsersPage() {
           <div
             className="org-pane-body"
             onContextMenu={(event) => {
-              if (event.target !== event.currentTarget) return
+              if (!showOrganizationActions || event.target !== event.currentTarget) return
               event.preventDefault()
               setOrganizationContextMenu({
                 open: true,
@@ -1572,6 +1626,7 @@ export default function UsersPage() {
               onContextMenu={(unit, event) => {
                 selectedOrganizationIDRef.current = unit.id
                 setSelectedOrganizationID(unit.id)
+                if (!showOrganizationActions) return
                 setOrganizationContextMenu({
                   open: true,
                   x: event.clientX,
@@ -1579,7 +1634,7 @@ export default function UsersPage() {
                   organizationID: unit.id,
                 })
               }}
-              onOrgDragStart={handleOrgDragStart}
+              onOrgDragStart={showOrganizationActions ? handleOrgDragStart : undefined}
               onOrgDragEnd={handleOrgDragEnd}
               onDragOver={handleDragOverOrganization}
               onDragLeave={handleDragLeaveOrganization}
@@ -1590,7 +1645,7 @@ export default function UsersPage() {
           </div>
 
           <div className="org-pane-footer">
-            {t('organizations.treeHint')}
+            {t(organizationsLocked ? 'organizations.externalReadOnly' : 'organizations.treeHint')}
           </div>
         </section>
 
@@ -1642,7 +1697,7 @@ export default function UsersPage() {
                 </Space>
               </div>
 
-              {selectedOrganization && (
+              {selectedOrganization && showOrganizationActions && (
                 <Space wrap size={6}>
                   <Button
                     size="small"
@@ -1730,7 +1785,7 @@ export default function UsersPage() {
 
             <div className="org-members-toolbar">
               <Space wrap size={10}>
-                <Segmented
+                {canListUsers && <Segmented
                   size="small"
                   value={viewMode}
                   options={[
@@ -1738,7 +1793,7 @@ export default function UsersPage() {
                     { label: t('organizations.viewChart'), value: 'chart', icon: <PartitionOutlined /> },
                   ]}
                   onChange={(val) => setViewMode(val as 'members' | 'chart')}
-                />
+                />}
                 {viewMode === 'members' && (
                   <Segmented
                     size="small"
@@ -1778,21 +1833,21 @@ export default function UsersPage() {
               subtreeCounts={subtreeUserCounts}
               resolveLeader={resolveLeader}
               canDropOrgInside={canDropOrgInside}
-              onOrgDragStart={handleOrgDragStart}
+              onOrgDragStart={showOrganizationActions ? handleOrgDragStart : undefined}
               onOrgDragEnd={handleOrgDragEnd}
               onOrgDropInside={handleChartDropInside}
               onSelect={(unit) => selectOrganization(unit.id)}
-              onViewMembers={(unit) => {
+              onViewMembers={canListUsers ? (unit) => {
                 selectOrganization(unit.id)
                 setViewMode('members')
-              }}
-              onCreateChild={(unit) => openCreateOrganization(unit.id)}
-              onEdit={(unit) => openEditOrganization(unit)}
+              } : undefined}
+              onCreateChild={showOrganizationActions ? (unit) => openCreateOrganization(unit.id) : undefined}
+              onEdit={showOrganizationActions ? (unit) => openEditOrganization(unit) : undefined}
             />
           ) : (
             <>
               {/* Batch move bar */}
-              {selectedUserRowKeys.length > 0 && (
+              {allowUserMove && selectedUserRowKeys.length > 0 && (
                 <div className="org-batch-bar">
                   <Typography.Text strong style={{ fontSize: 13 }}>
                     {t('organizations.selectedUsersCount', { count: selectedUserRowKeys.length })}
@@ -1822,12 +1877,12 @@ export default function UsersPage() {
                 dataSource={users}
                 components={{ header: { cell: ResizableTitle } }}
                 loading={loading || organizationLoading}
-                rowSelection={{
+                rowSelection={allowUserMove ? {
                   selectedRowKeys: selectedUserRowKeys,
                   onChange: (keys) => setSelectedUserRowKeys(keys),
-                }}
+                } : undefined}
                 onRow={(record) => ({
-                  draggable: true,
+                  draggable: allowUserMove,
                   onDragStart: (event) => {
                     setDraggingOrg(null)
                     setDropState(null)
@@ -1904,18 +1959,20 @@ export default function UsersPage() {
             <Input placeholder={t('users.displayNamePlaceholder')} />
           </Form.Item>
           <Row gutter={12}>
-            <Col xs={24} sm={12}>
-              <Form.Item label={t('users.organization')} name="organization_unit_id">
-                <TreeSelect
-                  showSearch
-                  placeholder={t('organizations.selectPlaceholder')}
-                  treeData={organizationTreeSelectData}
-                  treeDefaultExpandAll
-                  treeNodeFilterProp="title"
-                  style={{ width: '100%' }}
-                />
-              </Form.Item>
-            </Col>
+            {!organizationsLocked && (
+              <Col xs={24} sm={12}>
+                <Form.Item label={t('users.organization')} name="organization_unit_id">
+                  <TreeSelect
+                    showSearch
+                    placeholder={t('organizations.selectPlaceholder')}
+                    treeData={organizationTreeSelectData}
+                    treeDefaultExpandAll
+                    treeNodeFilterProp="title"
+                    style={{ width: '100%' }}
+                  />
+                </Form.Item>
+              </Col>
+            )}
             <Col xs={24} sm={12}>
               <Form.Item label={t('users.manager')} name="manager_user_id">
                 <Select
@@ -1989,10 +2046,15 @@ export default function UsersPage() {
         </Form>
       </Modal>
 
+      {grantDepartment && (
+        <DepartmentGrantsModal key={grantDepartment.id} department={grantDepartment}
+          canSet={canSetGrants} canListRoles={canListRoles} canRevoke={canRevokeGrants} onClose={() => setGrantDepartment(null)} />
+      )}
+
       {/* Create / Edit Organization Modal */}
       <Modal
         title={organizationMode === 'create' ? t('organizations.create') : t('organizations.edit')}
-        open={organizationModalOpen}
+        open={showOrganizationActions && organizationModalOpen}
         width={560}
         onOk={() => organizationForm.submit()}
         onCancel={closeOrganizationModal}
@@ -2069,7 +2131,7 @@ export default function UsersPage() {
       {/* Quick Move Parent Organization Modal */}
       <Modal
         title={movingOrganization ? t('organizations.moveParentTitle', { name: movingOrganization.name }) : t('organizations.moveParent')}
-        open={moveOrgOpen}
+        open={showOrganizationActions && moveOrgOpen}
         onOk={handleMoveOrganizationSubmit}
         onCancel={() => {
           setMoveOrgOpen(false)
@@ -2101,7 +2163,7 @@ export default function UsersPage() {
       {/* Batch Move Users to Organization Modal */}
       <Modal
         title={t('organizations.batchMoveTitle', { count: selectedUserRowKeys.length })}
-        open={batchMoveOpen}
+        open={allowUserMove && batchMoveOpen}
         onOk={handleBatchMoveUsers}
         onCancel={() => setBatchMoveOpen(false)}
         confirmLoading={batchMoving}
@@ -2129,7 +2191,7 @@ export default function UsersPage() {
 
       {/* Right-click Organization Context Menu */}
       <Dropdown
-        open={organizationContextMenu.open}
+        open={showOrganizationActions && organizationContextMenu.open}
         menu={{ items: organizationContextMenuItems, onClick: handleOrganizationContextMenuClick }}
         trigger={['contextMenu']}
         onOpenChange={(open) => setOrganizationContextMenu((current) => ({ ...current, open }))}

@@ -49,6 +49,7 @@ export const useAuthStore = create<AuthState>()(
         if (!user) return false
         const roles = user.roles ?? []
         if (roles.some((r) => r.name === 'Admin')) return true
+        if (user.department_operations?.includes(operation)) return true
         for (const role of roles) {
           for (const p of role.permissions ?? []) {
             if (p.module === 'system' && p.action === '*') return true

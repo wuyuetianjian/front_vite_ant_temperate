@@ -7,6 +7,7 @@ import { AppstoreOutlined, UploadOutlined, DeleteOutlined, ReloadOutlined } from
 import { useTranslation } from 'react-i18next'
 import { settingsApi } from '../../api/settings'
 import { apiError } from '../../api/client'
+import { useAuthStore } from '../../store/auth'
 import { useWallpaperStore } from '../../store/wallpaper'
 import { isCustomIcon, useSystemSettingsStore } from '../../store/systemSettings'
 import type { SystemSettings } from '../../types'
@@ -94,6 +95,8 @@ export default function SettingsPage() {
     try {
       const updated = await settingsApi.update(values)
       setSystemSettings(updated)
+      const { user, updateUser } = useAuthStore.getState()
+      if (user) updateUser({ ...user, organization_external_managed: updated.organization_external_managed })
       form.setFieldsValue(updated)
       setSavedSnapshot(updated)
       setIsDirty(false)
@@ -246,6 +249,18 @@ export default function SettingsPage() {
               <Form.Item
                 label={t('twoFactor.systemSwitch')}
                 name="totp_enabled"
+                valuePropName="checked"
+                style={{ marginBottom: 0 }}
+              >
+                <Switch />
+              </Form.Item>
+            </Card>
+
+            <Card title={t('organizations.title')} style={{ height: '100%' }}>
+              <Form.Item
+                label={t('settings.externalOrganizationMode')}
+                extra={t('settings.externalOrganizationModeHint')}
+                name="organization_external_managed"
                 valuePropName="checked"
                 style={{ marginBottom: 0 }}
               >

@@ -16,11 +16,13 @@ function normalizeSettings(settings: SystemSettingsWire): SystemSettings {
     default_theme_mode: settings.default_theme_mode ?? 'light',
     default_theme_config: settings.default_theme_config ?? '',
     local_auth_enabled: settings.local_auth_enabled ?? true,
+    organization_external_managed: settings.organization_external_managed ?? false,
   }
 }
 
 export const settingsApi = {
-  get: () => client.get<SystemSettingsWire>('/v1/settings').then((r) => normalizeSettings(r.data)),
+  get: (skipForbiddenRedirect = false) =>
+    client.get<SystemSettingsWire>('/v1/settings', { skipForbiddenRedirect }).then((r) => normalizeSettings(r.data)),
 
   update: (data: SystemSettings) =>
     client.patch<SystemSettingsWire>('/v1/settings', data).then((r) => normalizeSettings(r.data)),

@@ -45,7 +45,7 @@ export const useSystemSettingsStore = create<SystemSettingsStore>((set, get) => 
     if (get().loading) return get().settings
     set({ loading: true })
     try {
-      const settings = withDefaults(await settingsApi.get())
+      const settings = withDefaults(await settingsApi.get(true))
       set({ settings })
       return settings
     } finally {

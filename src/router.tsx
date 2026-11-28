@@ -56,7 +56,7 @@ export const router = createBrowserRouter([
       {
         path: 'users',
         element: (
-          <PermissionRoute operation={`${SVC}/ListUsers`}>
+          <PermissionRoute operation={[`${SVC}/ListUsers`, `${SVC}/ListOrganizationUnits`, `${SVC}/ListOrganizationTree`]}>
             {withSuspense(<UsersPage />)}
           </PermissionRoute>
         ),

@@ -68,6 +68,8 @@ export interface User {
   manager_user?: User
   effective_leader_user_id: number
   effective_leader_user?: User
+  department_operations?: string[]
+  organization_external_managed?: boolean
   role_scopes: UserRoleScope[]
   roles: Role[]
   created_at: string
@@ -160,6 +162,7 @@ export interface SystemSettings {
   default_theme_mode: string
   default_theme_config: string
   local_auth_enabled?: boolean
+  organization_external_managed?: boolean
 }
 
 export interface ListSessionsReply {

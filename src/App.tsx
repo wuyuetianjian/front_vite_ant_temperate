@@ -106,6 +106,24 @@ export default function App() {
 
   useEffect(() => {
     if (ssoCompleting || authChecking) return
+    let active = true
+    const refreshPermissions = () => {
+      const { token } = useAuthStore.getState()
+      if (!token) return
+      authApi.me().then((user) => {
+        const state = useAuthStore.getState()
+        if (active && state.token === token) state.updateUser(user)
+      }).catch(() => {})
+    }
+    window.addEventListener('focus', refreshPermissions)
+    return () => {
+      active = false
+      window.removeEventListener('focus', refreshPermissions)
+    }
+  }, [ssoCompleting, authChecking])
+
+  useEffect(() => {
+    if (ssoCompleting || authChecking) return
     if (window.location.pathname === '/setup') return
     authApi.getInitialPassword()
       .then((result) => {
