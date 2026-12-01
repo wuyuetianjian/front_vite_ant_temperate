@@ -1,0 +1,44 @@
+.ai-console-stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.ai-scope-form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.ai-scope-form > .ant-form-item {
+  flex: 1 1 180px;
+  margin-bottom: 0;
+}
+
+.ai-console-feedback {
+  margin-block: 12px;
+}
+
+.ai-rule-row {
+  align-items: end;
+}
+
+.ai-remove-rule {
+  margin-bottom: 24px;
+}
+
+@media (max-width: 640px) {
+  .ai-scope-form > .ant-form-item {
+    flex-basis: 100%;
+  }
+}
+
+.ai-source-fields {
+  width: 100%;
+}
+
+.ai-audit-filter {
+  width: min(100%, 18rem);
+  margin-bottom: 12px;
+}

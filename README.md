@@ -1,5 +1,75 @@
 # Temperate — Frontend
 
+**Model Center / 模型中心**
+
+Local Ollama can use a literal loopback address with an isolated endpoint configured in AI Settings. Changing an existing model endpoint requires connection verification and renewed approval.
+
+本机 Ollama 可使用回环地址。先在 AI 设置配置隔离端点，再修改现有模型地址、验证连接并重新审批。
+
+English — Authorized users can open `/admin/models` to manage model definitions, approvals, defaults, API keys and capability checks. Choose OpenAI Compatible from the Provider dropdown when connecting Ollama.
+
+中文 — 获得授权的用户可在 `/admin/models` 管理模型配置、审批、默认模型、API 密钥与能力检测。连接 Ollama 时，在 Provider 下拉框选择「OpenAI 兼容」。[P02 模型管理](docs/temperate-agent-p02.md)
+
+**AI Assistant / AI 助手**
+
+Assistant replies in the AI Workspace and floating assistant render Markdown, including tables and code blocks, as they stream and in conversation history.
+
+AI 工作台和悬浮助手将流式回复及历史回复渲染为排版后的 Markdown，支持表格和代码块。[对话助手说明](docs/temperate-agent-p03.md)
+
+Set a user’s daily Agent token allowance in User Management. The account shares it across all its Agents and models.
+
+在「用户管理」设置个人每日 Agent Token 总额度。账号下的 Agent 和所用模型共用此额度。[Agent 运行说明](docs/temperate-agent-p07.md)
+
+The assistant displays a dedicated message when a request exceeds its token budget or concurrency limit.
+
+请求超过 Token 预算或并发上限时，助手会显示额度提示。
+
+English — When chat is enabled and your account has access, the floating assistant opens conversations, model selection, streamed replies, cancellation and token usage.
+
+中文 — 服务启用对话且账号获授权后，可从悬浮助手查看历史、选择模型、接收流式回复、停止生成和查看 Token 用量。[P03 对话助手](docs/temperate-agent-p03.md)
+
+**AI Settings / AI 设置**
+
+English — Authorized admins can configure the AI switch, model endpoints, chat, authorization providers, and knowledge ingestion at `/admin/ai-settings`. The backend validates, saves, and applies settings while running. The page reports pending activation. Its configuration guide covers module prerequisites, deployment settings, and recovery mode. Test the current draft before confirming a save.
+
+中文 — 获得授权的管理员可在 `/admin/ai-settings` 配置 AI 总开关、模型端点、对话、授权提供方和知识入库。后端校验、保存并热加载设置，页面显示待生效状态。「配置说明」介绍各模块依赖、部署参数和恢复模式。当前表单测试通过后才能确认保存。[配置说明](docs/temperate-agent-ai-settings.md)
+
+**Knowledge Retrieval and Indexes / 知识检索与索引**
+
+English — AI Settings includes Qdrant setup, approved model profiles, dataset scopes, and index status, rebuild, and rollback controls.
+
+中文 — 「AI 设置」支持配置 Qdrant、已批准模型和数据集范围，并可查看索引代次、重建或按上一 Profile 重建。[P06 设置](docs/temperate-agent-p06.md)
+
+**Configured Agents / Agent 配置**
+
+English — In Agent settings, choose an approved LLM by name, select datasets from their sources, and bind registered tools. Choose an Agent when starting a conversation, review pending tool approvals, and view authorized citations.
+
+中文 — 在 Agent 配置中按名称选择已批准的 LLM，从来源中选择数据集，并绑定已注册工具。新建对话时可选择 Agent，审核待执行工具并查看授权引用。[P07 使用说明](docs/temperate-agent-p07.md)
+
+**Built-in web search / 内置网页搜索**
+
+English — Configure Brave Web Search under **AI Settings → Web search**. Choose the local source and its dataset, test and save the configuration, then bind the active `web_search` tool and its required source and dataset to an Agent. The Agent form identifies missing bindings. If the source catalog is empty, register a source and dataset under External Sources and reload the catalog. The settings page links to Brave API key management. The user reviews the outbound query before it runs.
+
+中文 — 在「AI 设置 → 网页搜索」选择本地来源和对应数据集，验证并保存 Brave 搜索配置，生效后为 Agent 绑定同一来源和数据集，并为 `web_search` 授权。Agent 表单会提示缺少的绑定。目录为空时，可从表单跳转到「外部来源」登记后重新加载。用户审批后发送本轮消息中的搜索词，回答可显示网页引用。设置页提供 Brave 密钥入口。[配置说明](docs/temperate-agent-web-search.md)
+
+**External Sources / 外部来源**
+
+English — Configure Generic REST or Confluence Cloud, manage external identity bindings, and inspect or request synchronization from AI Settings.
+
+中文 — 「AI 设置」支持通用 REST 和 Confluence Cloud 配置、外部身份审核及同步进度查询。[P08 设置](docs/temperate-agent-p08.md)
+
+**AI Administration and Workspace / AI 管理与工作台**
+
+English — Open **AI administration** for models, Agent profiles, sources, knowledge inventory, and AI usage and audit. Use the administration header to ask about the current business page in the standalone workspace. Tool approvals are available in the workspace and chat drawer.
+
+中文 — 在「AI 管理」查看模型、Agent、外部来源、知识库存及用量审计。后台页头可带当前业务页面语境进入独立工作台，工作台和会话抽屉均支持工具审批。[P09 使用说明](docs/temperate-agent-p09.md)
+
+**Production deployment / 生产部署**
+
+English — Set the runtime HTTPS API endpoint with `API_BASE_URL` and use the P10 deployment checks for login, streaming, and permissions.
+
+中文 — 通过 `API_BASE_URL` 设置实际 HTTPS API 地址，按 P10 核对登录、流式响应和权限。[前端生产部署说明](docs/temperate-agent-p10.md)
+
 React 19 + TypeScript + Vite frontend for the Temperate platform, built with Ant Design.
 
 **Backend repository:** [kratos-template-for-all](https://github.com/wuyuetianjian/kratos-template-for-all.git)

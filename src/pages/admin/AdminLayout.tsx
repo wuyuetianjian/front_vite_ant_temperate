@@ -9,7 +9,7 @@ import {
   LogoutOutlined, GlobalOutlined, MoonOutlined, SunOutlined, DesktopOutlined,
   MenuFoldOutlined, MenuUnfoldOutlined, KeyOutlined, AppstoreOutlined, ApartmentOutlined,
   MonitorOutlined, FileSearchOutlined, SettingOutlined, RobotOutlined, SearchOutlined,
-  FundProjectionScreenOutlined, RightOutlined,
+  FundProjectionScreenOutlined, RightOutlined, CommentOutlined, DatabaseOutlined, BarChartOutlined,
 } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../store/auth'
@@ -18,6 +18,11 @@ import ChangePasswordModal from '../../components/ChangePasswordModal'
 import { useSessionWS } from '../../hooks/useSessionWS'
 import { authApi } from '../../api/auth'
 import { sessionsApi } from '../../api/sessions'
+import { AI_SETTINGS_SERVICE } from '../../api/aiSettings'
+import { MODEL_SERVICE } from '../../api/models'
+import { businessPages } from '../../features/agent/pageContext'
+import { canOpenWorkspace } from '../../features/agent/permissions'
+import { consolePageKeys, consolePages, type ConsolePage } from './aiConsoleNavigation'
 import { isCustomIcon, useSystemSettingsStore } from '../../store/systemSettings'
 import { themePresets } from '../../theme/presets'
 import '../../styles/admin-workspace.css'
@@ -29,6 +34,13 @@ const SIDER_COLLAPSED_WIDTH = 64
 const USER_DOCK_HEIGHT = 64
 const SIDER_STORAGE_KEY = 'admin_sider_collapsed'
 const SVC = '/temperate.v1.TemperateService'
+const consoleIcons: Record<ConsolePage, React.ReactNode> = {
+  'ai-workspace': <CommentOutlined />,
+  'ai-agents': <RobotOutlined />,
+  'ai-knowledge': <DatabaseOutlined />,
+  'ai-sources': <ApartmentOutlined />,
+  'ai-usage': <BarChartOutlined />,
+}
 
 interface CommandTarget {
   key: string
@@ -159,7 +171,11 @@ export default function AdminLayout() {
 
   const selectedKey = (() => {
     const p = location.pathname
+    const aiPage = consolePageKeys.find(key => p === `/admin/${key}`)
+    if (aiPage) return aiPage
     if (p.startsWith('/admin/users')) return 'users'
+    if (p.startsWith('/admin/ai-settings')) return 'ai-settings'
+    if (p.startsWith('/admin/models')) return 'models'
     if (p.startsWith('/admin/roles')) return 'roles'
     if (p.startsWith('/admin/permissions')) return 'permissions'
     if (p.startsWith('/admin/sso')) return 'sso'
@@ -174,12 +190,24 @@ export default function AdminLayout() {
 
   const canUsers = [`${SVC}/ListUsers`, `${SVC}/ListOrganizationUnits`, `${SVC}/ListOrganizationTree`].some(hasPermission)
   const canServiceAccounts = hasPermission(`${SVC}/ListServiceAccounts`)
+  const canAISettings = hasPermission(`${AI_SETTINGS_SERVICE}/GetAIRuntimeSettings`)
+  const canModels = hasPermission(`${MODEL_SERVICE}/ListModels`)
   const canRoles = hasPermission(`${SVC}/ListRoles`)
   const canPermissions = hasPermission(`${SVC}/ListPermissions`)
   const canSSO = hasPermission(`${SVC}/ListSSOProviders`)
   const canSessions = hasPermission(`${SVC}/ListSessions`)
   const canAuditLogs = hasPermission(`${SVC}/ListAuditLogs`)
   const hasSettings = hasPermission(`${SVC}/GetSystemSettings`)
+
+  const aiTargets = useMemo<CommandTarget[]>(() => consolePageKeys
+    .filter(key => consolePages[key].allowed(hasPermission))
+    .map(key => ({ key, label: t(consolePages[key].label), path: `/admin/${key}`, icon: consoleIcons[key], section: t('aiConsole.section') })),
+  [hasPermission, t])
+
+  const currentBusinessPage = businessPages.find(page => page.path === location.pathname)
+  const aiContextLink = currentBusinessPage && canOpenWorkspace(hasPermission)
+    ? `/admin/ai-workspace?context=${currentBusinessPage.id}`
+    : undefined
 
   const adminChildren: MenuProps['items'] = [
     canUsers && {
@@ -225,12 +253,30 @@ export default function AdminLayout() {
     },
   ].filter(Boolean) as MenuProps['items']
 
+  const aiChildren = [
+    ...aiTargets.map(item => ({
+      key: item.key, icon: item.icon,
+      label: <Link to={item.path} onClick={() => setMobileMenuOpen(false)}>{item.label}</Link>,
+    })),
+    canAISettings && {
+      key: 'ai-settings',
+      icon: <SettingOutlined />,
+      label: <Link to="/admin/ai-settings" onClick={() => setMobileMenuOpen(false)}>{t('aiSettings.title')}</Link>,
+    },
+    canModels && {
+      key: 'models',
+      icon: <RobotOutlined />,
+      label: <Link to="/admin/models" onClick={() => setMobileMenuOpen(false)}>{t('models.title')}</Link>,
+    },
+  ].filter(Boolean) as NonNullable<MenuProps['items']>
+
   const menuItems: MenuProps['items'] = [
     {
       key: 'dashboard',
       icon: <DashboardOutlined />,
       label: <Link to="/admin" onClick={() => setMobileMenuOpen(false)}>{t('nav.dashboard')}</Link>,
     },
+    ...(aiChildren.length ? [{ key: 'ai-console', icon: <RobotOutlined />, label: t('aiConsole.section'), children: aiChildren }] : []),
     ...(adminChildren && adminChildren.length > 0
       ? [{
           key: 'admin',
@@ -249,14 +295,16 @@ export default function AdminLayout() {
     ]
     if (canUsers) items.push({ key: 'users', label: t('nav.users'), path: '/admin/users', icon: <UserOutlined />, section: t('nav.admin') })
     if (canServiceAccounts) items.push({ key: 'service-accounts', label: t('nav.serviceAccounts'), path: '/admin/service-accounts', icon: <RobotOutlined />, section: t('nav.admin') })
+    if (canAISettings) items.push({ key: 'ai-settings', label: t('aiSettings.title'), path: '/admin/ai-settings', icon: <SettingOutlined />, section: t('nav.admin') })
+    if (canModels) items.push({ key: 'models', label: t('models.title'), path: '/admin/models', icon: <RobotOutlined />, section: t('nav.admin') })
     if (canRoles) items.push({ key: 'roles', label: t('nav.roles'), path: '/admin/roles', icon: <TeamOutlined />, section: t('nav.admin') })
     if (canPermissions) items.push({ key: 'permissions', label: t('nav.permissions'), path: '/admin/permissions', icon: <SafetyOutlined />, section: t('nav.admin') })
     if (canSSO) items.push({ key: 'sso', label: t('nav.sso'), path: '/admin/sso', icon: <ApartmentOutlined />, section: t('nav.admin') })
     if (canSessions) items.push({ key: 'sessions', label: t('nav.sessions'), path: '/admin/sessions', icon: <MonitorOutlined />, section: t('nav.admin') })
     if (canAuditLogs) items.push({ key: 'audit-logs', label: t('nav.auditLogs'), path: '/admin/audit-logs', icon: <FileSearchOutlined />, section: t('nav.admin') })
     if (hasSettings) items.push({ key: 'settings', label: t('nav.settings'), path: '/admin/settings', icon: <SettingOutlined />, section: t('nav.admin') })
-    return items
-  }, [t, canUsers, canServiceAccounts, canRoles, canPermissions, canSSO, canSessions, canAuditLogs, hasSettings])
+    return [...items, ...aiTargets]
+  }, [aiTargets, t, canUsers, canServiceAccounts, canAISettings, canModels, canRoles, canPermissions, canSSO, canSessions, canAuditLogs, hasSettings])
 
   const filteredCommands = useMemo(() => {
     const q = cmdQuery.trim().toLowerCase()
@@ -271,6 +319,8 @@ export default function AdminLayout() {
       dashboard: t('nav.dashboard'),
       users: t('nav.users'),
       'service-accounts': t('nav.serviceAccounts'),
+      models: t('models.title'),
+      'ai-settings': t('aiSettings.title'),
       roles: t('nav.roles'),
       permissions: t('nav.permissions'),
       sso: t('nav.sso'),
@@ -279,7 +329,8 @@ export default function AdminLayout() {
       settings: t('nav.settings'),
       profile: t('nav.profile'),
     }
-    const current = map[selectedKey] ?? t('nav.dashboard')
+    const aiKey = consolePageKeys.find(key => key === selectedKey)
+    const current = aiKey ? t(consolePages[aiKey].label) : map[selectedKey] ?? t('nav.dashboard')
     if (selectedKey === 'dashboard') {
       return [{ title: current }]
     }
@@ -394,7 +445,7 @@ export default function AdminLayout() {
             <Menu
               mode="inline"
               selectedKeys={[selectedKey]}
-              defaultOpenKeys={['admin']}
+              defaultOpenKeys={['admin', 'ai-console']}
               items={menuItems}
               style={{
                 border: 'none',
@@ -454,7 +505,7 @@ export default function AdminLayout() {
             <Menu
               mode="inline"
               selectedKeys={[selectedKey]}
-              defaultOpenKeys={['admin']}
+              defaultOpenKeys={['admin', 'ai-console']}
               items={menuItems}
               style={{ border: 'none', marginTop: 8, background: 'transparent' }}
               theme={isDark ? 'dark' : 'light'}
@@ -501,6 +552,10 @@ export default function AdminLayout() {
           </Space>
 
           <Space size={6}>
+            {aiContextLink && <Tooltip title={t('aiConsole.askFromPage')}>
+              <Button type="text" icon={<CommentOutlined />} aria-label={t('aiConsole.askFromPage')}
+                onClick={() => navigate(aiContextLink)} />
+            </Tooltip>}
             <Tooltip title={t('nav.quickJump')}>
               <button
                 type="button"

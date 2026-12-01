@@ -10,6 +10,7 @@ import { isCustomIcon, useSystemSettingsStore } from './store/systemSettings'
 import { useAuthStore, resetAuth } from './store/auth'
 import { authApi } from './api/auth'
 import { router } from './router'
+import AgentLauncher from './features/agent/AgentLauncher'
 import { parseThemeConfig, resolveSystemTheme } from './theme/presets'
 import { useAntdThemeConfig } from './theme/antd'
 
@@ -176,7 +177,10 @@ export default function App() {
             <Spin size="large" />
           </div>
         ) : (
-          <RouterProvider router={router} />
+          <>
+            <RouterProvider router={router} />
+            <AgentLauncher />
+          </>
         )}
       </AntdApp>
     </ConfigProvider>

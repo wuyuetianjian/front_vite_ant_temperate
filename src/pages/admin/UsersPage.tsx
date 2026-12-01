@@ -48,6 +48,7 @@ interface FormValues {
   role_ids: number[]
   organization_unit_id?: number
   manager_user_id?: number
+  daily_ai_token_budget?: number
   role_scopes?: Array<{ role_id?: number; organization_unit_id?: number; include_descendants?: boolean }>
 }
 
@@ -1047,6 +1048,7 @@ export default function UsersPage() {
       role_ids: (user.roles ?? []).filter((r) => r.name !== '_effective').map((r) => r.id),
       organization_unit_id: user.organization_unit_id || rootOrganizationID,
       manager_user_id: user.manager_user_id || undefined,
+      daily_ai_token_budget: user.daily_ai_token_budget || undefined,
       role_scopes: (user.role_scopes ?? []).map((scope) => ({
         role_id: scope.role_id,
         organization_unit_id: scope.organization_unit_id,
@@ -1074,6 +1076,7 @@ export default function UsersPage() {
           await usersApi.setRoleScopes(created.id, scopes)
         }
       } else if (editing) {
+        const dailyBudget = values.daily_ai_token_budget ?? 0
         const beforeRoles = (editing.roles ?? [])
           .filter((r) => r.name !== '_effective').map((r) => r.name).sort()
         const afterRoles = roles
@@ -1083,6 +1086,7 @@ export default function UsersPage() {
           disabled: editing.disabled ?? false,
           organization_unit_id: editing.organization_unit_id ?? 0,
           manager_user_id: editing.manager_user_id ?? 0,
+          daily_ai_token_budget: editing.daily_ai_token_budget ?? 0,
           roles: beforeRoles,
           role_scopes: roleScopeLabels(editing.role_scopes ?? []),
         }
@@ -1091,6 +1095,7 @@ export default function UsersPage() {
           disabled: values.disabled ?? false,
           organization_unit_id: organizationsLocked ? editing.organization_unit_id ?? 0 : values.organization_unit_id ?? rootOrganizationID ?? 0,
           manager_user_id: values.manager_user_id ?? 0,
+          daily_ai_token_budget: dailyBudget,
           roles: afterRoles,
           role_scopes: formRoleScopeLabels(values.role_scopes ?? []),
         }
@@ -1111,6 +1116,7 @@ export default function UsersPage() {
           role_ids: values.role_ids ?? [],
           organization_unit_id: organizationsLocked ? undefined : values.organization_unit_id ?? selectedOrganizationID ?? rootOrganizationID,
           manager_user_id: values.manager_user_id,
+          daily_ai_token_budget: dailyBudget === (editing.daily_ai_token_budget ?? 0) ? undefined : dailyBudget,
         }, detail)
         await usersApi.setRoleScopes(editing.id, normalizeRoleScopes(values.role_scopes))
       }
@@ -1958,6 +1964,12 @@ export default function UsersPage() {
           <Form.Item label={t('users.displayName')} name="display_name">
             <Input placeholder={t('users.displayNamePlaceholder')} />
           </Form.Item>
+          {mode === 'edit' && (
+            <Form.Item label={t('users.dailyAITokenBudget')} name="daily_ai_token_budget" extra={t('users.dailyAITokenBudgetHelp')}
+              rules={[{ type: 'integer', min: 1, max: 0xffffffff }]}>
+              <InputNumber min={1} max={0xffffffff} precision={0} placeholder={t('users.inheritAITokenBudget')} />
+            </Form.Item>
+          )}
           <Row gutter={12}>
             {!organizationsLocked && (
               <Col xs={24} sm={12}>

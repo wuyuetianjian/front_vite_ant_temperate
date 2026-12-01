@@ -51,6 +51,7 @@ export interface UserRoleScope {
 
 export interface User {
   id: number
+  daily_ai_token_budget?: number
   username: string
   display_name: string
   email: string

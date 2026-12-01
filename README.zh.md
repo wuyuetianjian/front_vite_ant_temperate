@@ -1,5 +1,27 @@
 # Temperate — 前端
 
+AI 工作台和悬浮助手按 Markdown 排版展示助手的流式和历史回复。[对话助手说明](docs/temperate-agent-p03.md)
+
+在「用户管理」设置个人每日 Agent Token 总额度。留空时继承 AI 设置的默认值。[Agent 运行说明](docs/temperate-agent-p07.md)
+
+请求超过 Token 预算或并发上限时，AI 助手会显示额度提示。
+
+连接 Ollama 时，在模型中心 Provider 下拉框选择「OpenAI 兼容」。使用回环地址时，先在 AI 设置配置隔离端点，再验证模型连接并重新审批。[模型管理说明](docs/temperate-agent-p02.md)
+
+网页搜索设置提供 Brave 密钥入口，可从本地来源选择对应数据集，测试并保存后热加载生效。Agent 表单会指出网页搜索需要绑定的来源和数据集。目录为空时，可在「外部来源」登记，再回到表单重新加载。绑定和审批流程见 [网页搜索说明](docs/temperate-agent-web-search.md)。
+
+有模型中心权限的用户可在 `/admin/models` 管理模型配置、审批、默认模型和凭据，并发起能力检测。[P02 模型管理](docs/temperate-agent-p02.md)
+
+服务启用对话后，有权限的用户可通过悬浮助手使用多轮对话、切换模型、查看历史和停止生成。[P03 对话助手](docs/temperate-agent-p03.md)
+
+有设置权限的管理员可在 `/admin/ai-settings` 配置 AI 总开关、模型出站、对话、授权和入库。后端校验、保存并热加载设置，页面显示待生效状态。[AI 设置](docs/temperate-agent-ai-settings.md)
+
+权限允许时，可在「AI 设置」配置 Qdrant、模型 Profile 与可索引的数据集，并管理索引重建。[P06 设置](docs/temperate-agent-p06.md)
+
+在 Agent 配置中可按名称选择已批准的 LLM，从来源中选择数据集，并绑定已注册工具。对话支持选择 Agent、审核工具调用和查看授权引用。[P07 使用说明](docs/temperate-agent-p07.md)
+
+在「AI 设置」可管理外部来源、身份绑定和同步进度。[P08 设置](docs/temperate-agent-p08.md)
+
 基于 React 19 + TypeScript + Vite 构建，使用 Ant Design 组件库的 Temperate 平台前端。
 
 **配套后端仓库：** [kratos-template-for-all](https://github.com/wuyuetianjian/kratos-template-for-all.git)
@@ -160,6 +182,8 @@ Token 直接调用后端 API。
 ---
 
 ## Docker 部署
+
+后台「AI 管理 → AI 设置 → 配置说明」可查看模块依赖、部署参数和恢复模式。外部配置和模型连接先用「测试配置」验证，再确认保存。生产环境的 HTTPS API 地址、跨域配置和回滚步骤见 [P10 前端生产部署](docs/temperate-agent-p10.md)。
 
 ### 构建镜像
 

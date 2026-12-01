@@ -3,14 +3,25 @@ import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { Spin } from 'antd'
 import ProtectedRoute from './components/ProtectedRoute'
 import PermissionRoute from './components/PermissionRoute'
+import AIConsoleRoute from './components/AIConsoleRoute'
+import { consolePageKeys, type ConsolePage } from './pages/admin/aiConsoleNavigation'
 import ErrorBoundary from './components/ErrorBoundary'
+import { AI_SETTINGS_SERVICE } from './api/aiSettings'
+import { MODEL_SERVICE } from './api/models'
 import {
   AdminLayout,
+  AIAgentsPage,
+  AIKnowledgePage,
+  AISettingsPage,
+  AISourcesPage,
+  AIUsagePage,
+  AIWorkspacePage,
   AuditLogsPage,
   BiDashboardPage,
   DashboardPage,
   ForbiddenPage,
   LoginPage,
+  ModelsPage,
   PermissionsPage,
   ProfilePage,
   RolesPage,
@@ -21,6 +32,14 @@ import {
   SetupPage,
   UsersPage,
 } from './lazyPages'
+
+const aiPages: Record<ConsolePage, ReactNode> = {
+  'ai-agents': <AIAgentsPage />,
+  'ai-knowledge': <AIKnowledgePage />,
+  'ai-sources': <AISourcesPage />,
+  'ai-usage': <AIUsagePage />,
+  'ai-workspace': <AIWorkspacePage />,
+}
 
 const SVC = '/temperate.v1.TemperateService'
 
@@ -53,11 +72,31 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: withSuspense(<DashboardPage />) },
+      ...consolePageKeys.map(path => ({
+        path,
+        element: <AIConsoleRoute page={path}>{withSuspense(aiPages[path])}</AIConsoleRoute>,
+      })),
       {
         path: 'users',
         element: (
           <PermissionRoute operation={[`${SVC}/ListUsers`, `${SVC}/ListOrganizationUnits`, `${SVC}/ListOrganizationTree`]}>
             {withSuspense(<UsersPage />)}
+          </PermissionRoute>
+        ),
+      },
+      {
+        path: 'ai-settings',
+        element: (
+          <PermissionRoute operation={`${AI_SETTINGS_SERVICE}/GetAIRuntimeSettings`}>
+            {withSuspense(<AISettingsPage />)}
+          </PermissionRoute>
+        ),
+      },
+      {
+        path: 'models',
+        element: (
+          <PermissionRoute operation={`${MODEL_SERVICE}/ListModels`}>
+            {withSuspense(<ModelsPage />)}
           </PermissionRoute>
         ),
       },
