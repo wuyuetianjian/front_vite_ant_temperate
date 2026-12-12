@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  App as AntdApp, Button, DatePicker, Input, Select, Space, Table, Tabs, Tag, Typography, type TableProps,
+  App as AntdApp, Button, DatePicker, Input, Select, Space, Tabs, Tag, Typography, type TableProps,
 } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -10,6 +10,8 @@ import { apiError } from '../../api/client'
 import AuditDetailPopover from '../../components/AuditDetailModal'
 import config from '../../config'
 import type { AuditLogEntry } from '../../types'
+import { useListPagination, type ListPageRequest } from '../../hooks/useListPagination'
+import ListTable from '../../components/ListTable'
 
 const ADMIN_ACTIONS = [
   'create',
@@ -24,7 +26,6 @@ const ADMIN_ACTIONS = [
   'regenerate_token',
 ]
 const RESOURCE_TYPES = ['user', 'role', 'permission', 'organization', 'session', 'service_account', 'sso_provider', 'settings']
-const LOGIN_ACTIONS = new Set(['login', 'logout'])
 
 const ACTION_COLORS: Record<string, string> = {
   create: 'green',
@@ -58,10 +59,6 @@ export default function AuditLogsPage() {
   const { t } = useTranslation()
   const { message } = AntdApp.useApp()
   const [tab, setTab] = useState<TabKey>('admin')
-  const [logs, setLogs] = useState<AuditLogEntry[]>([])
-  const [total, setTotal] = useState(0)
-  const [page, setPage] = useState(1)
-  const [loading, setLoading] = useState(false)
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS)
   const [appliedFilters, setAppliedFilters] = useState<Filters>(DEFAULT_FILTERS)
 
@@ -107,36 +104,24 @@ export default function AuditLogsPage() {
     return name
   }
 
-  const load = useCallback(async (p: number, currentTab: TabKey, f: Filters) => {
-    setLoading(true)
-    try {
-      const res = await auditLogsApi.list({
-        page_size: pageSize,
-        page_token: (p - 1) * pageSize,
-        ...(f.user ? { username: f.user } : {}),
-        ...(currentTab === 'admin' && f.action ? { action: f.action } : {}),
-        ...(currentTab === 'admin' && f.resourceType ? { resource_type: f.resourceType } : {}),
-        ...(f.timeRange ? {
-          start_time: f.timeRange[0].startOf('day').toISOString(),
-          end_time: f.timeRange[1].endOf('day').toISOString(),
-        } : {}),
-      })
-      const raw = res.logs ?? []
-      const filtered = currentTab === 'login'
-        ? raw.filter((l) => LOGIN_ACTIONS.has(l.action))
-        : raw.filter((l) => !LOGIN_ACTIONS.has(l.action) || Boolean(f.action))
-      setLogs(filtered)
-      setTotal(res.total ?? 0)
-    } catch (err) {
-      message.error(apiError(err))
-    } finally {
-      setLoading(false)
-    }
-  }, [message, pageSize])
-
-  useEffect(() => {
-    void load(page, tab, appliedFilters)
-  }, [load, page, tab, appliedFilters])
+  const fetchPage = useCallback(async ({ page_size, page_token, signal }: ListPageRequest) => {
+    const res = await auditLogsApi.list({
+      page_size, page_token,
+      category: tab,
+      ...(appliedFilters.user ? { username: appliedFilters.user } : {}),
+      ...(tab === 'admin' && appliedFilters.action ? { action: appliedFilters.action } : {}),
+      ...(tab === 'admin' && appliedFilters.resourceType ? { resource_type: appliedFilters.resourceType } : {}),
+      ...(appliedFilters.timeRange ? {
+        start_time: appliedFilters.timeRange[0].startOf('day').toISOString(),
+        end_time: appliedFilters.timeRange[1].endOf('day').toISOString(),
+      } : {}),
+    }, signal)
+    return { items: res.logs ?? [], total: res.total ?? 0 }
+  }, [appliedFilters, tab])
+  const list = useListPagination(fetchPage, pageSize)
+  const { items: logs, total, page, setPage, loading, error, reload } = list
+  useEffect(() => { if (error) message.error(apiError(error)) }, [error, message])
+  useEffect(() => { setPage(1) }, [appliedFilters, tab, setPage])
 
   const handleSearch = (overrides?: Partial<Filters>) => {
     const f = { ...filters, ...overrides }
@@ -270,19 +255,13 @@ export default function AuditLogsPage() {
   )
 
   const tableNode = (columns: TableProps<AuditLogEntry>['columns']) => (
-    <Table
+    <ListTable<AuditLogEntry>
       rowKey="id"
       columns={columns}
       dataSource={logs}
       loading={loading}
-      pagination={{
-        current: page,
-        pageSize,
-        total,
-        onChange: (p) => setPage(p),
-        showTotal: (n) => t('common.total', { count: n }),
-        styles: { item: { borderRadius: 999 } },
-      }}
+      page={page} pageSize={pageSize} total={total} onPageChange={setPage}
+      totalLabel={(n) => t('common.total', { count: n })}
       bordered={false}
       style={{ borderRadius: 12, overflow: 'hidden' }}
       scroll={{ x: 920 }}
@@ -293,7 +272,7 @@ export default function AuditLogsPage() {
     <div className="admin-page">
       <div className="admin-page-header">
         <Typography.Title level={4} className="admin-page-title">{t('auditLogs.title')}</Typography.Title>
-        <Button icon={<ReloadOutlined />} onClick={() => void load(page, tab, appliedFilters)}>
+        <Button icon={<ReloadOutlined />} onClick={reload}>
           {t('common.refresh')}
         </Button>
       </div>

@@ -179,6 +179,8 @@ export interface ListAuditLogsReply {
 export interface PageParams {
   page_size?: number
   page_token?: number
+  search?: string
+  module?: string
 }
 
 export type SessionStatusFilter = 'active' | 'kicked' | ''

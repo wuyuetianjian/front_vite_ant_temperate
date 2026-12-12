@@ -2,26 +2,9 @@ import { useEffect, useState } from 'react'
 import { Alert, App, Button, Checkbox, Empty, List, Modal, Popconfirm, Select, Space, Spin, Tag } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { apiError } from '../api/client'
+import { canGrantRole, listAllRoles } from '../api/options'
 import { organizationsApi, type DepartmentGrant } from '../api/organizations'
-import { rolesApi } from '../api/roles'
-import config from '../config'
 import type { OrganizationUnit, Role } from '../types'
-
-async function listAllRoles() {
-  const roles: Role[] = []
-  for (let offset = 0; ; offset += config.defaultPageSize) {
-    const result = await rolesApi.list({ page_size: config.defaultPageSize, page_token: offset })
-    const batch = result.roles ?? []
-    roles.push(...batch.map((role) => ({ ...role, id: Number(role.id) })))
-    if (roles.length >= result.total || batch.length === 0) return roles
-  }
-}
-
-function canGrantRole(role: Role): boolean {
-  return role.name !== 'Admin'
-    && !(role.permissions ?? []).some((permission) => permission.module === 'system' && permission.action === '*')
-    && (role.inherited_roles ?? []).every(canGrantRole)
-}
 
 export default function DepartmentGrantsModal({
   department, canSet, canListRoles, canRevoke, onClose,
@@ -58,12 +41,12 @@ export default function DepartmentGrantsModal({
     setBusy(true)
     try {
       await organizationsApi.setGrant(department.id, role, include)
-      const label = roles.find((item) => item.id === role)?.name
+      const label = roles.find((item) => String(item.id) === String(role))?.name
       setGrants((current) => {
         const previous = current ?? []
-        const existing = previous.find((item) => item.role_id === role)
+        const existing = previous.find((item) => String(item.role_id) === String(role))
         if (existing) {
-          return previous.map((item) => item.role_id === role ? { ...item, include_descendants: include } : item)
+          return previous.map((item) => String(item.role_id) === String(role) ? { ...item, include_descendants: include } : item)
         }
         return [...previous, { role_id: role, role_name: label ?? String(role), include_descendants: include }]
       })
@@ -81,7 +64,7 @@ export default function DepartmentGrantsModal({
     setBusy(true)
     try {
       await organizationsApi.revokeGrant(department.id, role)
-      setGrants((current) => current?.filter((item) => item.role_id !== role) ?? [])
+      setGrants((current) => current?.filter((item) => String(item.role_id) !== String(role)) ?? [])
       message.success(t('organizations.departmentGrants.revoked'))
     } catch (error) {
       message.error(apiError(error))
@@ -125,7 +108,7 @@ export default function DepartmentGrantsModal({
             <Select aria-label={t('organizations.departmentGrants.role')}
               placeholder={t('organizations.departmentGrants.role')} value={roleId} onChange={setRoleId}
               disabled={busy} showSearch optionFilterProp="label" style={{ minWidth: 180 }}
-              options={roles.filter((role) => canGrantRole(role) && !grants.some((grant) => grant.role_id === role.id))
+              options={roles.filter((role) => canGrantRole(role) && !grants.some((grant) => String(grant.role_id) === String(role.id)))
                 .map((role) => ({ value: role.id, label: role.name }))} />
             <Checkbox checked={descendants} disabled={busy} onChange={(event) => setDescendants(event.target.checked)}>
               {t('organizations.departmentGrants.descendants')}

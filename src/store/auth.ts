@@ -38,9 +38,9 @@ export const useAuthStore = create<AuthState>()(
         const user = get().user
         if (!user) return false
         const roles = user.roles ?? []
-        if (roles.some((r) => r.name === 'Admin')) return true
+        if (roles.some((r) => r.system && r.name === 'Admin')) return true
         return roles.some((r) =>
-          (r.permissions ?? []).some((p) => p.module === 'system' && p.action === '*'),
+          (r.permissions ?? []).some((p) => p.system && p.module === 'system' && p.action === '*'),
         )
       },
 
@@ -48,13 +48,11 @@ export const useAuthStore = create<AuthState>()(
         const user = get().user
         if (!user) return false
         const roles = user.roles ?? []
-        if (roles.some((r) => r.name === 'Admin')) return true
+        if (roles.some((r) => r.system && r.name === 'Admin')) return true
         if (user.department_operations?.includes(operation)) return true
         for (const role of roles) {
           for (const p of role.permissions ?? []) {
-            if (p.module === 'system' && p.action === '*') return true
-            if (p.operation === operation) return true
-            if (p.operation?.endsWith('*') && operation.startsWith(p.operation.slice(0, -1))) return true
+            if (permissionMatches(p, operation)) return true
           }
         }
         return false
@@ -71,6 +69,43 @@ export const useAuthStore = create<AuthState>()(
     },
   ),
 )
+
+function permissionMatches(permission: User['roles'][number]['permissions'][number], operation: string): boolean {
+  if (permission.system && permission.module === 'system' && permission.action === '*') return true
+
+  if (permission.system && permission.module === 'organizations') {
+    const readOperations = [
+      '/temperate.v1.TemperateService/ListOrganizationUnits',
+      '/temperate.v1.TemperateService/ListOrganizationTree',
+      '/temperate.v1.TemperateService/GetOrganizationUnit',
+    ]
+    const writeOperations = [
+      '/temperate.v1.TemperateService/CreateOrganizationUnit',
+      '/temperate.v1.TemperateService/UpdateOrganizationUnit',
+      '/temperate.v1.TemperateService/DeleteOrganizationUnit',
+      '/temperate.v1.TemperateService/AssignUserOrganization',
+    ]
+    const roleScopeOperations = [
+      '/temperate.v1.TemperateService/ListUserRoleScopes',
+      '/temperate.v1.TemperateService/SetUserRoleScopes',
+    ]
+    if (permission.operation === '/temperate.v1.TemperateService/ListOrganization*') {
+      return permission.action === 'read' && readOperations.slice(0, 2).includes(operation)
+    }
+    if (permission.operation === '/temperate.v1.TemperateService/*Organization*') {
+      return (permission.action === 'read' && operation === readOperations[2])
+        || (permission.action === 'write' && writeOperations.includes(operation))
+    }
+    if (permission.operation === '/temperate.v1.TemperateService/*RoleScope*') {
+      return permission.action === 'grant' && roleScopeOperations.includes(operation)
+    }
+  }
+
+  if (permission.operation === operation) return true
+  return permission.operation?.endsWith('*') === true
+    && !permission.operation.slice(0, -1).includes('*')
+    && operation.startsWith(permission.operation.slice(0, -1))
+}
 
 export function resetAuth() {
   useAuthStore.getState().clearAuth()

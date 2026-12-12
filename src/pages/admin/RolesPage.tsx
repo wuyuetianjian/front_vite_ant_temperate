@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   App as AntdApp, Button, Form, Input, Modal, Popconfirm, Select, Space,
-  Table, Tag, Tooltip, Typography, type TableProps,
+  Tag, Tooltip, Typography, type TableProps,
 } from 'antd'
 import {
   PlusOutlined, EditOutlined, DeleteOutlined, SafetyOutlined,
@@ -9,21 +9,22 @@ import {
 } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { rolesApi } from '../../api/roles'
-import { permissionsApi } from '../../api/permissions'
 import { apiError } from '../../api/client'
 import config from '../../config'
+import { listAllPermissions, listAllRoles } from '../../api/options'
+import { useListPagination, type ListPageRequest } from '../../hooks/useListPagination'
+import ListTable from '../../components/ListTable'
 import type { Role, Permission } from '../../types'
 
 export default function RolesPage() {
   const { t } = useTranslation()
   const { message } = AntdApp.useApp()
-  const [roles, setRoles] = useState<Role[]>([])
-  const [total, setTotal] = useState(0)
-  const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
-  const [loading, setLoading] = useState(false)
   const [allPerms, setAllPerms] = useState<Permission[]>([])
   const [allRoles, setAllRoles] = useState<Role[]>([])
+  const [optionRevision, setOptionRevision] = useState(0)
+  const [optionsLoading, setOptionsLoading] = useState(true)
+  const [optionsReady, setOptionsReady] = useState(false)
 
   const [createOpen, setCreateOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
@@ -39,25 +40,32 @@ export default function RolesPage() {
   const selectedPermIds = Form.useWatch('permission_ids', permForm) as number[] | undefined
 
   const pageSize = config.defaultPageSize
-
-  const load = useCallback(async (p = page) => {
-    setLoading(true)
-    try {
-      const res = await rolesApi.list({ page_size: pageSize, page_token: (p - 1) * pageSize })
-      setRoles(res.roles)
-      setTotal(res.total)
-    } catch (err) {
-      message.error(apiError(err))
-    } finally {
-      setLoading(false)
-    }
-  }, [message, page, pageSize])
-
-  useEffect(() => { void load() }, [load])
+  const fetchPage = useCallback(async ({ page_size, page_token, signal }: ListPageRequest) => {
+    const res = await rolesApi.list({ page_size, page_token, search }, signal)
+    return { items: res.roles ?? [], total: res.total ?? 0 }
+  }, [search])
+  const list = useListPagination(fetchPage, pageSize)
+  const { items: roles, total, page, setPage, loading, error, reload } = list
+  useEffect(() => { if (error) message.error(apiError(error)) }, [error, message])
   useEffect(() => {
-    permissionsApi.list({ page_size: 500 }).then((r) => setAllPerms(r.permissions)).catch(() => setAllPerms([]))
-    rolesApi.list({ page_size: 100 }).then((r) => setAllRoles(r.roles)).catch(() => setAllRoles([]))
-  }, [])
+    let active = true
+    setOptionsReady(false)
+    setOptionsLoading(true)
+    Promise.all([listAllPermissions(), listAllRoles()]).then(([permissions, roles]) => {
+      if (!active) return
+      setAllPerms(permissions)
+      setAllRoles(roles)
+      setOptionsReady(true)
+    }).catch((error: unknown) => {
+      if (active) message.error(apiError(error))
+    }).finally(() => { if (active) setOptionsLoading(false) })
+    return () => { active = false }
+  }, [message, optionRevision])
+
+  const refresh = () => {
+    reload()
+    setOptionRevision((revision) => revision + 1)
+  }
 
   const groupedPermOptions = useMemo(() => {
     const groups = new Map<string, Array<{ value: number; label: string }>>()
@@ -76,14 +84,6 @@ export default function RolesPage() {
     }))
   }, [allPerms])
 
-  const filteredRoles = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return roles
-    return roles.filter(
-      (r) => r.name.toLowerCase().includes(q) || (r.description ?? '').toLowerCase().includes(q),
-    )
-  }, [roles, search])
-
   const openAssignPerms = (record: Role) => {
     setEditing(record)
     permForm.setFieldsValue({ permission_ids: record.permissions?.map((p) => p.id) ?? [] })
@@ -97,7 +97,7 @@ export default function RolesPage() {
       message.success(t('common.success'))
       setCreateOpen(false)
       createForm.resetFields()
-      load()
+      refresh()
     } catch (err) { message.error(apiError(err)) }
     finally { setSubmitting(false) }
   }
@@ -109,31 +109,31 @@ export default function RolesPage() {
       await rolesApi.update(editing.id, values)
       message.success(t('common.success'))
       setEditOpen(false)
-      load()
+      refresh()
     } catch (err) { message.error(apiError(err)) }
     finally { setSubmitting(false) }
   }
 
   const handleAssignPerms = async (values: { permission_ids: number[] }) => {
-    if (!editing) return
+    if (!editing || !optionsReady || optionsLoading) return
     setSubmitting(true)
     try {
       await rolesApi.assignPermissions(editing.id, values.permission_ids ?? [])
       message.success(t('common.success'))
       setPermOpen(false)
-      load()
+      refresh()
     } catch (err) { message.error(apiError(err)) }
     finally { setSubmitting(false) }
   }
 
   const handleSetInherit = async (values: { inherited_role_ids: number[] }) => {
-    if (!editing) return
+    if (!editing || !optionsReady || optionsLoading) return
     setSubmitting(true)
     try {
       await rolesApi.setInheritances(editing.id, values.inherited_role_ids ?? [])
       message.success(t('common.success'))
       setInheritOpen(false)
-      load()
+      refresh()
     } catch (err) { message.error(apiError(err)) }
     finally { setSubmitting(false) }
   }
@@ -142,7 +142,7 @@ export default function RolesPage() {
     try {
       await rolesApi.delete(id)
       message.success(t('common.success'))
-      load()
+      refresh()
     } catch (err) { message.error(apiError(err)) }
   }
 
@@ -224,22 +224,23 @@ export default function RolesPage() {
             allowClear
             style={{ width: 220 }}
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
           />
-          <Button icon={<ReloadOutlined />} onClick={() => void load()}>{t('common.refresh')}</Button>
+          <Button icon={<ReloadOutlined />} onClick={refresh}>{t('common.refresh')}</Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => { createForm.resetFields(); setCreateOpen(true) }}>
             {t('roles.createRole')}
           </Button>
         </Space>
       </div>
 
-      <Table
+      <ListTable<Role>
         rowKey="id"
         columns={columns}
-        dataSource={filteredRoles}
+        dataSource={roles}
         loading={loading}
         scroll={{ x: 760 }}
-        pagination={{ current: page, pageSize, total, onChange: setPage, showTotal: (n) => t('common.total', { count: n }), styles: { item: { borderRadius: 999 } } }}
+        page={page} pageSize={pageSize} total={total} onPageChange={setPage}
+        totalLabel={(n) => t('common.total', { count: n })}
         style={{ borderRadius: 12, overflow: 'hidden' }}
       />
 
@@ -256,6 +257,8 @@ export default function RolesPage() {
           </Form.Item>
           <Form.Item label={t('roles.assignPermissions')} name="permission_ids">
             <Select
+              disabled={!optionsReady || optionsLoading}
+              loading={optionsLoading}
               mode="multiple"
               showSearch
               optionFilterProp="label"
@@ -267,6 +270,8 @@ export default function RolesPage() {
           </Form.Item>
           <Form.Item label={t('roles.inheritedRoles')} name="inherited_role_ids">
             <Select
+              disabled={!optionsReady || optionsLoading}
+              loading={optionsLoading}
               mode="multiple"
               showSearch
               optionFilterProp="label"
@@ -295,6 +300,7 @@ export default function RolesPage() {
         open={permOpen}
         width={600}
         onOk={() => permForm.submit()}
+        okButtonProps={{ disabled: !optionsReady || optionsLoading }}
         onCancel={() => setPermOpen(false)}
         confirmLoading={submitting}
         okText={t('common.save')}
@@ -304,10 +310,10 @@ export default function RolesPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, marginBottom: 8 }}>
           <Tag color="blue">{t('roles.selectedCount', { count: selectedPermIds?.length ?? 0 })}</Tag>
           <Space size={8}>
-            <Button size="small" onClick={() => permForm.setFieldValue('permission_ids', allPerms.map((p) => p.id))}>
+            <Button size="small" disabled={!optionsReady || optionsLoading} onClick={() => permForm.setFieldValue('permission_ids', allPerms.map((p) => p.id))}>
               {t('common.selectAll')}
             </Button>
-            <Button size="small" onClick={() => permForm.setFieldValue('permission_ids', [])}>
+            <Button size="small" disabled={!optionsReady || optionsLoading} onClick={() => permForm.setFieldValue('permission_ids', [])}>
               {t('common.clearAll')}
             </Button>
           </Space>
@@ -315,6 +321,8 @@ export default function RolesPage() {
         <Form form={permForm} layout="vertical" onFinish={handleAssignPerms}>
           <Form.Item label={t('roles.assignPermissions')} name="permission_ids">
             <Select
+              disabled={!optionsReady || optionsLoading}
+              loading={optionsLoading}
               mode="multiple"
               showSearch
               optionFilterProp="label"
@@ -329,7 +337,7 @@ export default function RolesPage() {
 
       {/* Set Inheritances */}
       <Modal title={`${t('roles.setInheritances')} — ${editing?.name}`} open={inheritOpen}
-        onOk={() => inheritForm.submit()} onCancel={() => setInheritOpen(false)}
+        onOk={() => inheritForm.submit()} okButtonProps={{ disabled: !optionsReady || optionsLoading }} onCancel={() => setInheritOpen(false)}
         confirmLoading={submitting} okText={t('common.save')} cancelText={t('common.cancel')} destroyOnHidden>
         <Form form={inheritForm} layout="vertical" onFinish={handleSetInherit} style={{ marginTop: 16 }}>
           <Form.Item label={t('roles.inheritedRoles')} name="inherited_role_ids">

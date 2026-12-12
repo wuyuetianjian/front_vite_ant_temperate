@@ -2,10 +2,8 @@ import client from './client'
 import type { Role, ListRolesReply, PageParams } from '../types'
 
 export const rolesApi = {
-  list: (params?: PageParams) =>
-    client.get<ListRolesReply>('/v1/roles', { params }).then((r) => r.data),
-
-  get: (id: number) => client.get<Role>(`/v1/roles/${id}`).then((r) => r.data),
+  list: (params?: PageParams, signal?: AbortSignal) =>
+    client.get<ListRolesReply>('/v1/roles', { params, signal }).then((r) => r.data),
 
   create: (data: { name: string; description?: string; permission_ids?: number[]; inherited_role_ids?: number[] }) =>
     client.post<Role>('/v1/roles', data).then((r) => r.data),

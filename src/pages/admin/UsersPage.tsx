@@ -7,7 +7,7 @@ import {
 } from 'react'
 import {
   Alert, App as AntdApp, Avatar, Button, Col, Dropdown, Form, Input, InputNumber, Modal, Popconfirm,
-  Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, TreeSelect, Typography,
+  Row, Segmented, Select, Space, Switch, Tag, Tooltip, TreeSelect, Typography,
   type MenuProps, type TableProps,
 } from 'antd'
 import {
@@ -18,7 +18,7 @@ import {
 } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { usersApi } from '../../api/users'
-import { rolesApi } from '../../api/roles'
+import { canGrantRole, listAllRoles } from '../../api/options'
 import { organizationsApi } from '../../api/organizations'
 import { authApi } from '../../api/auth'
 import { ssoApi } from '../../api/sso'
@@ -26,6 +26,9 @@ import { apiError } from '../../api/client'
 import { useSystemSettingsStore } from '../../store/systemSettings'
 import OrgTree, { type OrgDropPosition, type OrgDropState } from '../../components/OrgTree'
 import OrgChartView from '../../components/OrgChartView'
+import ListTable from '../../components/ListTable'
+import { loadAllPages } from '../../api/pagination'
+import { useListPagination, type ListPageRequest } from '../../hooks/useListPagination'
 import DepartmentGrantsModal from '../../components/DepartmentGrantsModal'
 import { useAuthStore } from '../../store/auth'
 import config from '../../config'
@@ -313,7 +316,7 @@ async function loadOrganizationTreeData(canReadTree: boolean, canList: boolean, 
     canReadTree ? organizationsApi.tree({ include_disabled: true }) : null,
     canList && (!scoped || !canReadTree) ? organizationsApi.list({
       include_disabled: true,
-      page_size: 100,
+      page_size: config.optionPageSize,
       page_token: 0,
     }) : null,
   ])
@@ -326,20 +329,10 @@ async function loadOrganizationTreeData(canReadTree: boolean, canList: boolean, 
   }
 
   // Fallback: rebuild the complete hierarchy from paginated flat list when tree is incomplete.
-  const organizations: OrganizationUnit[] = [...(firstPage.organizations ?? [])]
-  const total = firstPage.total
-  let pageToken = organizations.length
-  while (organizations.length < total && pageToken < total) {
-    const reply = await organizationsApi.list({
-      include_disabled: true,
-      page_size: 100,
-      page_token: pageToken,
-    })
-    const batch = reply.organizations ?? []
-    if (batch.length === 0) break
-    organizations.push(...batch)
-    pageToken += batch.length
-  }
+  const organizations = await loadAllPages(async (params) => {
+    const reply = await organizationsApi.list({ ...params, include_disabled: true })
+    return { items: reply.organizations ?? [], total: reply.total ?? 0 }
+  }, config.optionPageSize, { items: firstPage.organizations ?? [], total: firstPage.total ?? 0 })
 
   return rebuildOrganizationTree(organizations)
 }
@@ -401,15 +394,14 @@ export default function UsersPage() {
   const canListSSO = useAuthStore((state) => state.hasPermission(`${SVC}/ListSSOProviders`))
   const canListOrganizations = useAuthStore((state) => state.hasPermission(`${SVC}/ListOrganizationUnits`))
   const canReadOrganizationTree = useAuthStore((state) => state.hasPermission(`${SVC}/ListOrganizationTree`))
-  const [users, setUsers] = useState<User[]>([])
-  const [total, setTotal] = useState(0)
-  const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [tableSearch, setTableSearch] = useState('')
   const [orgSearch, setOrgSearch] = useState('')
-  const [loading, setLoading] = useState(false)
   const [organizationLoading, setOrganizationLoading] = useState(false)
   const [roles, setRoles] = useState<Role[]>([])
+  const [roleOptionsReady, setRoleOptionsReady] = useState(false)
+  const canSetScopes = useAuthStore((state) => state.hasPermission(`${SVC}/SetUserRoleScopes`))
+  const editScopes = roleOptionsReady && canSetScopes
   const [userChoices, setUserChoices] = useState<User[]>([])
   const [organizations, setOrganizations] = useState<OrganizationUnit[]>([])
   const [selectedOrganizationID, setSelectedOrganizationID] = useState<number | null>(null)
@@ -568,17 +560,13 @@ export default function UsersPage() {
     return sourceLabels[normalized] ?? (source || 'Local')
   }
 
-  const roleScopeLabels = (scopes: User['role_scopes']) => {
-    return (scopes ?? []).map((scope) => `${scope.role?.name ?? scope.role_id}@${scope.organization_unit?.name ?? scope.organization_unit_id}:${scope.include_descendants}`)
-  }
-
   const normalizeRoleScopes = (scopes: FormValues['role_scopes']) => {
     return (scopes ?? [])
       .filter((scope) => scope.role_id && scope.organization_unit_id)
       .map((scope) => ({
         role_id: Number(scope.role_id),
         organization_unit_id: Number(scope.organization_unit_id),
-        include_descendants: scope.include_descendants ?? true,
+        include_descendants: Boolean(scope.include_descendants),
       }))
   }
 
@@ -586,52 +574,27 @@ export default function UsersPage() {
     return normalizeRoleScopes(scopes).map((scope) => `${scope.role_id}@${scope.organization_unit_id}:${scope.include_descendants}`)
   }
 
-  const load = useCallback(async (
-    p = page,
-    q = tableSearch,
-    orgID = selectedOrganizationID,
-    descendants = includeDescendants,
-  ) => {
-    if (!canListUsers) return
-    setLoading(true)
-    try {
-      const params: {
-        page_size: number
-        page_token: number
-        search?: string
-        organization_unit_id?: number
-        include_descendants?: boolean
-      } = {
-        page_size: pageSize,
-        page_token: (p - 1) * pageSize,
-      }
-      if (q) params.search = q
-      if (orgID) {
-        params.organization_unit_id = orgID
-        params.include_descendants = descendants
-      }
-      const res = await usersApi.list(params)
-      setUsers(res.users)
-      setTotal(res.total)
-    } catch (err) {
-      message.error(apiError(err))
-    } finally {
-      setLoading(false)
-    }
-  }, [canListUsers, includeDescendants, message, page, pageSize, selectedOrganizationID, tableSearch])
+  const fetchPage = useCallback(async ({ page_size, page_token, signal }: ListPageRequest) => {
+    if (!canListUsers) return { items: [], total: 0 }
+    const res = await usersApi.list({
+      page_size, page_token, search: tableSearch || undefined,
+      ...(selectedOrganizationID ? {
+        organization_unit_id: selectedOrganizationID,
+        include_descendants: includeDescendants,
+      } : {}),
+    }, signal)
+    return { items: res.users ?? [], total: res.total ?? 0 }
+  }, [canListUsers, includeDescendants, selectedOrganizationID, tableSearch])
+  const { items: users, total, page, setPage, loading, error, reload: load } = useListPagination(fetchPage, pageSize)
+  useEffect(() => { if (error) message.error(apiError(error)) }, [error, message])
 
   const loadUserChoices = useCallback(async () => {
-    const nextUsers: User[] = []
-    let totalCount = Number.POSITIVE_INFINITY
-    let pageToken = 0
-    while (nextUsers.length < totalCount) {
-      const res = await usersApi.list({ page_size: config.defaultPageSize, page_token: pageToken })
-      nextUsers.push(...(res.users ?? []))
-      totalCount = res.total
-      pageToken += config.defaultPageSize
-    }
+    const nextUsers = await loadAllPages(async (params) => {
+      const res = await usersApi.list(params)
+      return { items: res.users ?? [], total: res.total ?? 0 }
+    }, pageSize)
     setUserChoices(nextUsers)
-  }, [])
+  }, [pageSize])
 
   const loadOrganizationsForSelection = useCallback(async (selectedID: number | null) => {
     setOrganizationLoading(true)
@@ -668,7 +631,7 @@ export default function UsersPage() {
     setExpandedOrganizationKeys((keys) => normalizeExpandedKeys(keys, organizations, orgID))
     setSelectedUserRowKeys([])
     setPage(1)
-  }, [organizations])
+  }, [organizations, setPage])
 
   const openCreateOrganization = useCallback((parentID?: number) => {
     setOrganizationMode('create')
@@ -716,11 +679,12 @@ export default function UsersPage() {
       setSelectedOrganizationID(fallbackID)
       setSelectedUserRowKeys([])
       await loadOrganizationsForSelection(fallbackID)
-      await load(1, tableSearch, fallbackID)
+      setPage(1)
+      load()
     } catch (err) {
       message.error(apiError(err))
     }
-  }, [load, loadOrganizationsForSelection, message, rootOrganizationID, selectedOrganization, t, tableSearch])
+  }, [load, loadOrganizationsForSelection, message, rootOrganizationID, selectedOrganization, setPage, t])
 
   const confirmDeleteOrganization = useCallback((organization: OrganizationUnit) => {
     if (organization.system) return
@@ -831,7 +795,8 @@ export default function UsersPage() {
       setSelectedUserRowKeys([])
       setPage(1)
       await loadOrganizationsForSelection(source.id)
-      await load(1, tableSearch, source.id, includeDescendants)
+
+      load()
       loadUserChoices().catch(() => {})
     } catch (err) {
       message.error(apiError(err))
@@ -839,7 +804,6 @@ export default function UsersPage() {
       setOrganizationLoading(false)
     }
   }, [
-    includeDescendants,
     load,
     loadOrganizationsForSelection,
     loadUserChoices,
@@ -847,7 +811,7 @@ export default function UsersPage() {
     organizations,
     subtreeUserCounts,
     t,
-    tableSearch,
+    setPage,
     validateOrgDrop,
   ])
 
@@ -932,7 +896,8 @@ export default function UsersPage() {
       setSelectedUserRowKeys([])
       setPage(1)
       await loadOrganizationsForSelection(unit.id)
-      await load(1, tableSearch, unit.id)
+
+      load()
     } catch (err) {
       message.error(apiError(err))
     } finally {
@@ -948,7 +913,7 @@ export default function UsersPage() {
     moveOrganizationByDrag,
     organizations,
     t,
-    tableSearch,
+    setPage,
   ])
 
   const canDropOrgInside = useCallback(
@@ -1015,9 +980,8 @@ export default function UsersPage() {
     }, 300)
   }
 
-  useEffect(() => { load() }, [load])
   useEffect(() => {
-    if (canListRoles) rolesApi.list({ page_size: 100 }).then((r) => setRoles(r.roles)).catch(() => setRoles([]))
+    if (canListRoles) listAllRoles().then((allRoles) => { setRoles(allRoles); setRoleOptionsReady(true) }).catch((err: unknown) => message.error(apiError(err)))
     if (canListSSO) ssoApi.list(true).then(setSsoProviders).catch(() => setSsoProviders([]))
     loadOrganizations()
     if (canListUsers && (showUserActions || showOrganizationActions || allowUserMove)) {
@@ -1052,7 +1016,7 @@ export default function UsersPage() {
       role_scopes: (user.role_scopes ?? []).map((scope) => ({
         role_id: scope.role_id,
         organization_unit_id: scope.organization_unit_id,
-        include_descendants: scope.include_descendants,
+        include_descendants: Boolean(scope.include_descendants),
       })),
     })
     setModalOpen(true)
@@ -1067,28 +1031,29 @@ export default function UsersPage() {
           password: values.password,
           display_name: values.display_name,
           disabled: values.disabled,
-          role_ids: values.role_ids ?? [],
+          ...(roleOptionsReady ? { role_ids: values.role_ids ?? [] } : {}),
           organization_unit_id: organizationsLocked ? undefined : values.organization_unit_id ?? selectedOrganizationID ?? rootOrganizationID,
           manager_user_id: values.manager_user_id,
         })
         const scopes = normalizeRoleScopes(values.role_scopes)
-        if (scopes.length > 0) {
+        if (editScopes && scopes.length > 0) {
           await usersApi.setRoleScopes(created.id, scopes)
         }
       } else if (editing) {
         const dailyBudget = values.daily_ai_token_budget ?? 0
         const beforeRoles = (editing.roles ?? [])
           .filter((r) => r.name !== '_effective').map((r) => r.name).sort()
-        const afterRoles = roles
-          .filter((r) => (values.role_ids ?? []).includes(r.id)).map((r) => r.name).sort()
+        const afterRoles = roleOptionsReady
+          ? roles.filter((r) => (values.role_ids ?? []).includes(r.id)).map((r) => r.name).sort()
+          : beforeRoles
         const before: Record<string, unknown> = {
           display_name: editing.display_name ?? '',
           disabled: editing.disabled ?? false,
           organization_unit_id: editing.organization_unit_id ?? 0,
           manager_user_id: editing.manager_user_id ?? 0,
           daily_ai_token_budget: editing.daily_ai_token_budget ?? 0,
-          roles: beforeRoles,
-          role_scopes: roleScopeLabels(editing.role_scopes ?? []),
+          ...(roleOptionsReady ? { roles: beforeRoles } : {}),
+          ...(editScopes ? { role_scopes: formRoleScopeLabels(editing.role_scopes) } : {}),
         }
         const after: Record<string, unknown> = {
           display_name: values.display_name ?? '',
@@ -1096,8 +1061,8 @@ export default function UsersPage() {
           organization_unit_id: organizationsLocked ? editing.organization_unit_id ?? 0 : values.organization_unit_id ?? rootOrganizationID ?? 0,
           manager_user_id: values.manager_user_id ?? 0,
           daily_ai_token_budget: dailyBudget,
-          roles: afterRoles,
-          role_scopes: formRoleScopeLabels(values.role_scopes ?? []),
+          ...(roleOptionsReady ? { roles: afterRoles } : {}),
+          ...(editScopes ? { role_scopes: formRoleScopeLabels(values.role_scopes) } : {}),
         }
         const diffBefore: Record<string, unknown> = {}
         const diffAfter: Record<string, unknown> = {}
@@ -1113,12 +1078,14 @@ export default function UsersPage() {
         await usersApi.update(editing.id, {
           display_name: values.display_name,
           disabled: values.disabled,
-          role_ids: values.role_ids ?? [],
+          ...(roleOptionsReady ? { role_ids: values.role_ids ?? [] } : {}),
           organization_unit_id: organizationsLocked ? undefined : values.organization_unit_id ?? selectedOrganizationID ?? rootOrganizationID,
           manager_user_id: values.manager_user_id,
           daily_ai_token_budget: dailyBudget === (editing.daily_ai_token_budget ?? 0) ? undefined : dailyBudget,
         }, detail)
-        await usersApi.setRoleScopes(editing.id, normalizeRoleScopes(values.role_scopes))
+        if (editScopes && 'role_scopes' in diffAfter) {
+          await usersApi.setRoleScopes(editing.id, normalizeRoleScopes(values.role_scopes))
+        }
       }
       message.success(t('common.success'))
       setModalOpen(false)
@@ -1178,7 +1145,8 @@ export default function UsersPage() {
       if (shouldReloadOrganizations) {
         await loadOrganizationsForSelection(nextSelectedID)
       }
-      await load(1, tableSearch, nextSelectedID)
+      setPage(1)
+      load()
     } catch (err) {
       message.error(apiError(err))
     } finally {
@@ -1206,7 +1174,8 @@ export default function UsersPage() {
       selectedOrganizationIDRef.current = movedID
       setSelectedOrganizationID(movedID)
       await loadOrganizationsForSelection(movedID)
-      await load(1, tableSearch, movedID)
+      setPage(1)
+      load()
     } catch (err) {
       message.error(apiError(err))
     } finally {
@@ -1234,7 +1203,8 @@ export default function UsersPage() {
       setSelectedOrganizationID(batchMoveTargetID)
       setPage(1)
       await loadOrganizationsForSelection(batchMoveTargetID)
-      await load(1, tableSearch, batchMoveTargetID)
+
+      load()
     } finally {
       setBatchMoving(false)
     }
@@ -1877,7 +1847,7 @@ export default function UsersPage() {
                 </div>
               )}
 
-              <Table
+              <ListTable<User>
                 rowKey="id"
                 columns={columns}
                 dataSource={users}
@@ -1907,14 +1877,8 @@ export default function UsersPage() {
                 })}
                 scroll={{ x: tableScrollX }}
                 tableLayout="fixed"
-                pagination={{
-                  current: page,
-                  pageSize,
-                  total,
-                  onChange: (p) => setPage(p),
-                  showTotal: (n) => t('common.total', { count: n }),
-                  styles: { item: { borderRadius: 999 } },
-                }}
+                page={page} pageSize={pageSize} total={total} onPageChange={setPage}
+                totalLabel={(n) => t('common.total', { count: n })}
                 bordered={false}
                 style={{ borderRadius: 12, overflow: 'hidden' }}
               />
@@ -2000,6 +1964,7 @@ export default function UsersPage() {
           <Form.Item label={t('users.roles')} name="role_ids">
             <Select
               mode="multiple"
+              disabled={!roleOptionsReady}
               showSearch
               optionFilterProp="label"
               placeholder={t('roles.selectRoles')}
@@ -2007,7 +1972,7 @@ export default function UsersPage() {
               allowClear
             />
           </Form.Item>
-          <Form.List name="role_scopes">
+          {editScopes && <Form.List name="role_scopes">
             {(fields, { add, remove }) => (
               <div style={{ border: '1px solid var(--glass-border)', borderRadius: 8, padding: 12, marginBottom: 16 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
@@ -2023,7 +1988,7 @@ export default function UsersPage() {
                         showSearch
                         optionFilterProp="label"
                         placeholder={t('organizations.role')}
-                        options={roles.map((r) => ({ value: r.id, label: r.name }))}
+                        options={roles.filter(canGrantRole).map((r) => ({ value: r.id, label: r.name }))}
                       />
                     </Form.Item>
                     <Form.Item {...field} name={[field.name, 'organization_unit_id']} style={{ marginBottom: 0 }}>
@@ -2045,7 +2010,7 @@ export default function UsersPage() {
                 {fields.length === 0 && <Typography.Text type="secondary">{t('organizations.noRoleScopes')}</Typography.Text>}
               </div>
             )}
-          </Form.List>
+          </Form.List>}
           <Form.Item
             label={t('users.status')}
             name="disabled"

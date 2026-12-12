@@ -2,8 +2,8 @@ import client from './client'
 import type { ServiceAccount, ServiceAccountTokenReply, ListServiceAccountsReply, PageParams } from '../types'
 
 export const serviceAccountsApi = {
-  list: (params?: PageParams) =>
-    client.get<ListServiceAccountsReply>('/v1/service-accounts', { params }).then((r) => r.data),
+  list: (params?: PageParams, signal?: AbortSignal) =>
+    client.get<ListServiceAccountsReply>('/v1/service-accounts', { params, signal }).then((r) => r.data),
 
   get: (id: number) =>
     client.get<ServiceAccount>(`/v1/service-accounts/${id}`).then((r) => r.data),

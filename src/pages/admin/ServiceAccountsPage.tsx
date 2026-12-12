@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   Alert, App as AntdApp, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space,
-  Switch, Table, Tag, Tabs, Tooltip, Typography, type TableProps,
+  Switch, Tag, Tabs, Tooltip, Typography, type TableProps,
 } from 'antd'
 import {
   PlusOutlined, ReloadOutlined, DeleteOutlined, CopyOutlined, ApiOutlined, SearchOutlined,
 } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { serviceAccountsApi } from '../../api/serviceAccounts'
-import { rolesApi } from '../../api/roles'
+import { listAllRoles } from '../../api/options'
 import { apiError } from '../../api/client'
 import config, { apiOrigin } from '../../config'
+import { useListPagination, type ListPageRequest } from '../../hooks/useListPagination'
+import ListTable from '../../components/ListTable'
 import type { ServiceAccount, Role } from '../../types'
 
 const { Text, Paragraph } = Typography
@@ -212,12 +214,9 @@ function CodeBlock({ code }: { code: string }) {
 export default function ServiceAccountsPage() {
   const { t } = useTranslation()
   const { message } = AntdApp.useApp()
-  const [accounts, setAccounts] = useState<ServiceAccount[]>([])
-  const [total, setTotal] = useState(0)
-  const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
-  const [loading, setLoading] = useState(false)
   const [roles, setRoles] = useState<Role[]>([])
+  const [rolesReady, setRolesReady] = useState(false)
 
   const [createOpen, setCreateOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
@@ -235,31 +234,17 @@ export default function ServiceAccountsPage() {
 
   const pageSize = config.defaultPageSize
 
-  const load = useCallback(async (p = page) => {
-    setLoading(true)
-    try {
-      const res = await serviceAccountsApi.list({ page_size: pageSize, page_token: (p - 1) * pageSize })
-      setAccounts(res.service_accounts ?? [])
-      setTotal(res.total)
-    } catch (e) {
-      message.error(apiError(e))
-    } finally {
-      setLoading(false)
-    }
-  }, [message, page, pageSize])
+  const fetchPage = useCallback(async ({ page_size, page_token, signal }: ListPageRequest) => {
+    const res = await serviceAccountsApi.list({ page_size, page_token, search }, signal)
+    return { items: res.service_accounts ?? [], total: res.total ?? 0 }
+  }, [search])
+  const list = useListPagination(fetchPage, pageSize)
+  const { items: accounts, total, page, setPage, loading, error, reload } = list
+  useEffect(() => { if (error) message.error(apiError(error)) }, [error, message])
 
-  const filteredAccounts = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return accounts
-    return accounts.filter(
-      (a) => a.name.toLowerCase().includes(q) || (a.description ?? '').toLowerCase().includes(q),
-    )
-  }, [accounts, search])
-
-  useEffect(() => { void load() }, [load])
   useEffect(() => {
-    rolesApi.list({ page_size: 200 }).then((r) => setRoles(r.roles)).catch(() => {})
-  }, [])
+    listAllRoles().then((loadedRoles) => { setRoles(loadedRoles); setRolesReady(true) }).catch((error: unknown) => message.error(apiError(error)))
+  }, [message])
 
   const handleCreate = async (values: CreateFormValues) => {
     setSubmitting(true)
@@ -268,14 +253,14 @@ export default function ServiceAccountsPage() {
         name: values.name,
         description: values.description,
         expires_in_days: values.expires_in_days ?? 0,
-        role_ids: values.role_ids ?? [],
+        ...(rolesReady ? { role_ids: values.role_ids ?? [] } : {}),
       })
       setCreateOpen(false)
       createForm.resetFields()
       setCurrentToken(res.token)
       setTokenModalOpen(true)
       if (page === 1) {
-        void load(1)
+        reload()
       } else {
         setPage(1)
       }
@@ -293,11 +278,11 @@ export default function ServiceAccountsPage() {
       await serviceAccountsApi.update(editTarget.id, {
         description: values.description,
         disabled: values.disabled,
-        role_ids: values.role_ids ?? [],
+        ...(rolesReady ? { role_ids: values.role_ids ?? [] } : {}),
       })
       message.success(t('common.success'))
       setEditOpen(false)
-      load()
+      reload()
     } catch (e) {
       message.error(apiError(e))
     } finally {
@@ -309,7 +294,7 @@ export default function ServiceAccountsPage() {
     try {
       await serviceAccountsApi.delete(id)
       message.success(t('common.success'))
-      load()
+      reload()
     } catch (e) {
       message.error(apiError(e))
     }
@@ -324,7 +309,7 @@ export default function ServiceAccountsPage() {
       regenForm.resetFields()
       setCurrentToken(res.token)
       setTokenModalOpen(true)
-      load()
+      reload()
     } catch (e) {
       message.error(apiError(e))
     } finally {
@@ -442,22 +427,23 @@ export default function ServiceAccountsPage() {
             allowClear
             style={{ width: 220 }}
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
           />
-          <Button icon={<ReloadOutlined />} onClick={() => void load()}>{t('common.refresh')}</Button>
+          <Button icon={<ReloadOutlined />} onClick={reload}>{t('common.refresh')}</Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => { createForm.resetFields(); setCreateOpen(true) }}>
             {t('serviceAccounts.create')}
           </Button>
         </Space>
       </div>
 
-      <Table
+      <ListTable<ServiceAccount>
         rowKey="id"
         columns={columns}
-        dataSource={filteredAccounts}
+        dataSource={accounts}
         loading={loading}
         scroll={{ x: 820 }}
-        pagination={{ current: page, pageSize, total, onChange: setPage, showTotal: (n) => t('common.total', { count: n }), styles: { item: { borderRadius: 999 } } }}
+        page={page} pageSize={pageSize} total={total} onPageChange={setPage}
+        totalLabel={(n) => t('common.total', { count: n })}
         bordered={false}
         style={{ borderRadius: 12, overflow: 'hidden' }}
       />
@@ -486,6 +472,7 @@ export default function ServiceAccountsPage() {
           <Form.Item name="role_ids" label={t('serviceAccounts.roles')}>
             <Select
               mode="multiple"
+              disabled={!rolesReady}
               placeholder={t('serviceAccounts.rolesPlaceholder')}
               options={roles.map((r) => ({ value: r.id, label: r.name }))}
               filterOption={(input, opt) => (opt?.label as string)?.toLowerCase().includes(input.toLowerCase())}
@@ -515,6 +502,7 @@ export default function ServiceAccountsPage() {
           <Form.Item name="role_ids" label={t('serviceAccounts.roles')}>
             <Select
               mode="multiple"
+              disabled={!rolesReady}
               placeholder={t('serviceAccounts.rolesPlaceholder')}
               options={roles.map((r) => ({ value: r.id, label: r.name }))}
               filterOption={(input, opt) => (opt?.label as string)?.toLowerCase().includes(input.toLowerCase())}

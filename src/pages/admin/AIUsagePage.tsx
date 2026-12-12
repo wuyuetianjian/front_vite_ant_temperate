@@ -1,19 +1,20 @@
-import { useEffect, useState } from 'react'
-import { Alert, Button, Card, Col, Row, Select, Space, Statistic, Table, Typography } from 'antd'
+import { useCallback, useEffect, useState } from 'react'
+import { Alert, Button, Card, Col, Row, Select, Space, Statistic, Typography } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { agentRegistryApi } from '../../api/agentRegistry'
 import { auditLogsApi } from '../../api/auditLogs'
 import { apiError } from '../../api/client'
+import config from '../../config'
 import { useAuthStore } from '../../store/auth'
-import type { ListAuditLogsReply } from '../../types'
+import { useListPagination, type ListPageRequest } from '../../hooks/useListPagination'
+import ListTable from '../../components/ListTable'
 import './aiConsole.css'
 
 import { AI_USAGE_OPERATION, AUDIT_OPERATION } from './aiConsoleNavigation'
 
 const resourceTypes = ['ai_run', 'ai_tool_execution', 'ai_approval', 'ai_model', 'ai_agent',
   'ai_authorization', 'knowledge_gateway', 'ai_runtime_settings'] as const
-const auditPageSize = 20
 
 export default function AIUsagePage() {
   const { t } = useTranslation()
@@ -75,27 +76,22 @@ function UsageSummary({ revision }: { revision: number }) {
 function AIAudit({ revision }: { revision: number }) {
   const { t, i18n } = useTranslation()
   const [type, setType] = useState<(typeof resourceTypes)[number]>('ai_run')
-  const [page, setPage] = useState(1)
-  const [state, setState] = useState<{ key: string; data?: ListAuditLogsReply; error?: string }>()
-  const key = `${type}/${page}/${revision}`
-
-  useEffect(() => {
-    const controller = new AbortController()
-    auditLogsApi.list({ resource_type: type, page_size: auditPageSize, page_token: (page - 1) * auditPageSize }, controller.signal)
-      .then(data => { if (!controller.signal.aborted) setState({ key, data }) })
-      .catch((error: unknown) => { if (!controller.signal.aborted) setState({ key, error: apiError(error) }) })
-    return () => controller.abort()
-  }, [type, page, key])
-
-  const current = state?.key === key ? state : undefined
+  const pageSize = config.defaultPageSize
+  const fetchPage = useCallback(async ({ page_size, page_token, signal }: ListPageRequest) => {
+    const data = await auditLogsApi.list({ resource_type: type, category: 'admin', page_size, page_token }, signal)
+    return { items: data.logs ?? [], total: data.total ?? 0 }
+  }, [type])
+  const list = useListPagination(fetchPage, pageSize)
+  const { items: logs, total, page, setPage, loading, error, reload } = list
+  useEffect(() => { reload() }, [revision, reload])
   return (
     <Card title={t('aiConsole.audit')}>
       <Select aria-label={t('auditLogs.resourceType')} value={type} onChange={value => { setType(value); setPage(1) }} options={
         resourceTypes.map(value => ({ value, label: t(`aiConsole.auditTypes.${value}`) }))
       } className="ai-audit-filter" />
-      {current?.error && <Alert type="error" showIcon title={current.error} className="ai-console-feedback" />}
-      <Table rowKey="id" size="small" loading={!current} dataSource={current?.data?.logs ?? []} scroll={{ x: 'max-content' }}
-        pagination={{ current: page, pageSize: auditPageSize, total: current?.data?.total ?? 0, showSizeChanger: false, onChange: setPage }}
+      {error !== undefined && <Alert type="error" showIcon title={apiError(error)} className="ai-console-feedback" />}
+      <ListTable rowKey="id" size="small" loading={loading} dataSource={logs} scroll={{ x: 'max-content' }}
+        page={page} pageSize={pageSize} total={total} onPageChange={setPage}
         columns={[
           { title: t('aiConsole.eventTime'), dataIndex: 'created_at',
             render: (value: string) => value ? new Date(value).toLocaleString(i18n.language) : '—' },

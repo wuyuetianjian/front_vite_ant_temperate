@@ -1,5 +1,34 @@
 # Temperate — Frontend
 
+## 中文 · 新增管理页面的约束
+
+- 先在 `docs/` 写需求和验收场景。复用 Ant Design、全局 `ConfigProvider`、现有国际化、权限路由和 `src/api/client.ts`。业务请求放在 API 层，页面负责字段和操作。复用已有表单、确认弹窗和错误处理，只有重复的业务行为才新增公共组件。
+- 用户、角色、权限、服务账号、会话、审计、AI 用量中的偏移分页表格共用 `src/components/ListTable.tsx` 和 `src/hooks/useListPagination.ts`。传入稳定的 `useCallback`，向 API 透传 `signal`、`page_size` 和 `page_token`。页长取自 `src/config.ts`。禁止在页面重新计算偏移量、重复设置分页样式或用当前页数据代替全量筛选。
+- 筛选变更时回到第一页，服务端按过滤后的总数分页。角色和服务账号传 `search`，权限传 `search` 和 `module`，审计传 `category=login|admin`。空数组和总数可能被 protobuf 省略。刷新要忽略过期响应，删除末页最后一项要回退。游标分页按各自协议处理，少量本地数据可关闭分页。
+- 角色和权限选项复用 `src/api/options.ts`。批量请求每次最多 100 条，完整加载后才允许全选或覆盖授权。失败时显式提示。新增高基数选择器优先远程搜索。不要把 64 位 ID 强制转成可能丢精度的数字。前端权限仅控制展示，服务端必须独立校验范围。
+- 配置由部署注入，不把密钥打入浏览器。新增页面至少验证空数据、多页、加载失败、筛选重置和未授权状态。提交前运行 `npm run check` 和 `npm run test:browser`。发布顺序为后端、前端，回滚顺序相反。
+
+## English · Admin page contract
+
+- Specify requirements and acceptance cases in `docs/`. Use the global Ant Design provider, i18n, permission routes and shared HTTP client. Keep endpoint details in the API layer. Extract repeated business behavior and reuse standard controls.
+- Use `ListTable` and `useListPagination` for server-side offset lists. Pass a stable callback and forward the supplied abort signal, page size and offset. Read sizes from `src/config.ts`. Reset to page one on filter changes and return the filtered total. Handle omitted protobuf fields, stale responses and deletion of the last row. Preserve cursor APIs separately.
+- Use `listAllRoles` and `listAllPermissions` for bounded options. Request at most 100 records per batch and block destructive selection changes until loading completes. Prefer remote search for large datasets. Preserve integer ID precision. The server owns authorization.
+- Keep secrets out of client configuration. Cover empty, multi-page, failed and unauthorized states. Deploy the API before the UI and roll back in reverse order.
+
+### Verification / 验证
+
+CI uses Node 24. The browser suite intercepts requests with fixtures and reads the production build. It needs no running API. 浏览器回归使用模拟数据，先构建生产产物。
+
+```sh
+npm ci
+npm run check
+npx playwright install chromium
+npm run test:browser
+```
+
+To use installed Chrome, run `PLAYWRIGHT_CHANNEL=chrome npm run test:browser`. 已安装 Chrome 的本地环境可用这条命令替代下载 Chromium。
+
+
 **Model Center / 模型中心**
 
 Local Ollama can use a literal loopback address with an isolated endpoint configured in AI Settings. Changing an existing model endpoint requires connection verification and renewed approval.

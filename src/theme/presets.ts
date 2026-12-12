@@ -1,5 +1,3 @@
-import { theme as antdTheme, type ThemeConfig } from 'antd'
-
 export type ThemeMode = 'light' | 'dark' | 'system'
 export type ThemeDensity = 'default' | 'compact'
 export type ThemePresetKey =
@@ -103,30 +101,4 @@ export function previewThemeColor(key: keyof ThemeCustomConfig, value: string) {
   }
   const target = variable[key]
   if (target && /^#[0-9a-fA-F]{6}$/.test(value)) document.documentElement.style.setProperty(target, value)
-}
-
-export function buildAntdTheme(presetKey: ThemePresetKey, mode: ThemeMode, customConfig?: string): ThemeConfig {
-  const preset = getThemePreset(presetKey)
-  const resolvedMode = mode === 'system' ? resolveSystemTheme() : mode
-  const isDark = preset.key === 'dark' || preset.key === 'geek' || resolvedMode === 'dark'
-  const config = parseThemeConfig(customConfig, presetKey, mode)
-  const algorithms = [isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm]
-  if (config.density === 'compact') algorithms.push(antdTheme.compactAlgorithm)
-
-  return {
-    algorithm: algorithms,
-    token: {
-      colorPrimary: config.primaryColor, colorInfo: config.primaryColor, colorBgLayout: config.backgroundColor,
-      colorBgContainer: config.surfaceColor, colorText: config.textColor, colorTextSecondary: config.textSecondaryColor,
-      colorBorder: config.borderColor, borderRadius: config.borderRadius,
-      fontFamily: 'Aptos, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-    },
-    components: {
-      Button: { controlHeight: config.density === 'compact' ? 34 : 40, borderRadius: config.borderRadius },
-      Input: { controlHeight: config.density === 'compact' ? 34 : 40, borderRadius: config.borderRadius },
-      Select: { controlHeight: config.density === 'compact' ? 34 : 40, borderRadius: config.borderRadius },
-      Card: { borderRadiusLG: config.borderRadius },
-      Table: { cellPaddingBlock: config.density === 'compact' ? 8 : 12, cellPaddingInline: config.density === 'compact' ? 10 : 16 },
-    },
-  }
 }

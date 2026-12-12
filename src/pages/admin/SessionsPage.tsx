@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  App as AntdApp, Button, Input, Popconfirm, Select, Space, Table, Tag, Tooltip, Typography, type TableProps,
+  App as AntdApp, Button, Input, Popconfirm, Select, Space, Tag, Tooltip, Typography, type TableProps,
 } from 'antd'
 import { StopOutlined, ReloadOutlined, PauseCircleOutlined, PlayCircleOutlined } from '@ant-design/icons'
-import axios from 'axios'
 import { useTranslation } from 'react-i18next'
 import { sessionsApi } from '../../api/sessions'
 import { apiError } from '../../api/client'
 import { useAuthStore } from '../../store/auth'
 import config from '../../config'
+import { useListPagination, type ListPageRequest } from '../../hooks/useListPagination'
+import ListTable from '../../components/ListTable'
 import type { SessionStatusFilter, UserSession } from '../../types'
 
 const REFRESH_INTERVAL = 30_000
@@ -35,10 +36,6 @@ export default function SessionsPage() {
   const { t } = useTranslation()
   const { message } = AntdApp.useApp()
   const currentUsername = useAuthStore((s) => s.user?.username)
-  const [sessions, setSessions] = useState<UserSession[]>([])
-  const [total, setTotal] = useState(0)
-  const [page, setPage] = useState(1)
-  const [loading, setLoading] = useState(false)
   const [searchInput, setSearchInput] = useState('')
   const [appliedUsername, setAppliedUsername] = useState('')
   const [statusFilter, setStatusFilter] = useState<SessionStatusFilter>('active')
@@ -47,45 +44,25 @@ export default function SessionsPage() {
 
   const pageSize = config.defaultPageSize
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true)
-    try {
-      const res = await sessionsApi.list({
-        page_size: pageSize,
-        page_token: (page - 1) * pageSize,
-        ...(appliedUsername ? { username: appliedUsername } : {}),
-        ...(statusFilter ? { status: statusFilter } : {}),
-      }, signal)
-      setSessions(res.sessions ?? [])
-      setTotal(res.total ?? 0)
-      setLastUpdated(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }))
-    } catch (err) {
-      if (!axios.isCancel(err)) {
-        message.error(apiError(err))
-      }
-    } finally {
-      if (!signal?.aborted) {
-        setLoading(false)
-      }
-    }
-  }, [pageSize, page, appliedUsername, statusFilter, message])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    void load(controller.signal)
-    return () => controller.abort()
-  }, [load])
+  const fetchPage = useCallback(async ({ page_size, page_token, signal }: ListPageRequest) => {
+    const res = await sessionsApi.list({ page_size, page_token, username: appliedUsername || undefined, status: statusFilter }, signal)
+    setLastUpdated(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }))
+    return { items: res.sessions ?? [], total: res.total ?? 0 }
+  }, [appliedUsername, statusFilter])
+  const list = useListPagination(fetchPage, pageSize)
+  const { items: sessions, total, page, setPage, loading, error, reload } = list
+  useEffect(() => { if (error) message.error(apiError(error)) }, [error, message])
 
   // Auto-refresh every 30s while enabled and tab is visible
   useEffect(() => {
     if (!autoRefresh) return
     const id = setInterval(() => {
       if (!document.hidden) {
-        void load()
+        reload()
       }
     }, REFRESH_INTERVAL)
     return () => clearInterval(id)
-  }, [autoRefresh, load])
+  }, [autoRefresh, reload])
 
   const handleSearch = (value: string) => {
     const trimmed = value.trim()
@@ -98,7 +75,7 @@ export default function SessionsPage() {
     try {
       await sessionsApi.kick(record.id)
       message.success(t('common.success'))
-      void load()
+      reload()
     } catch (err) {
       message.error(apiError(err))
     }
@@ -230,23 +207,17 @@ export default function SessionsPage() {
               {autoRefresh ? t('sessions.autoRefreshOn') : t('sessions.autoRefreshOff')}
             </Button>
           </Tooltip>
-          <Button icon={<ReloadOutlined />} onClick={() => void load()}>{t('common.refresh')}</Button>
+          <Button icon={<ReloadOutlined />} onClick={reload}>{t('common.refresh')}</Button>
         </Space>
       </div>
 
-      <Table
+      <ListTable<UserSession>
         rowKey="id"
         columns={columns}
         dataSource={sessions}
         loading={loading}
-        pagination={{
-          current: page,
-          pageSize,
-          total,
-          onChange: (p) => setPage(p),
-          showTotal: (n) => t('common.total', { count: n }),
-          styles: { item: { borderRadius: 999 } },
-        }}
+        page={page} pageSize={pageSize} total={total} onPageChange={setPage}
+        totalLabel={(n) => t('common.total', { count: n })}
         style={{ borderRadius: 12, overflow: 'hidden' }}
         scroll={{ x: 960 }}
       />

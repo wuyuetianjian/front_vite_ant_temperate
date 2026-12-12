@@ -13,6 +13,7 @@ const config = {
   apiBaseUrl: (window.__APP_CONFIG__?.apiBaseUrl || import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, ''),
   appName: window.__APP_CONFIG__?.appName || import.meta.env.VITE_APP_NAME || 'Temperate',
   defaultPageSize: 20,
+  optionPageSize: 100,
 } as const
 
 export function apiUrl(path: string): string {

@@ -17,6 +17,7 @@ import { useThemeStore } from '../../store/theme'
 import ChangePasswordModal from '../../components/ChangePasswordModal'
 import { useSessionWS } from '../../hooks/useSessionWS'
 import { authApi } from '../../api/auth'
+import { apiError } from '../../api/client'
 import { sessionsApi } from '../../api/sessions'
 import { AI_SETTINGS_SERVICE } from '../../api/aiSettings'
 import { MODEL_SERVICE } from '../../api/models'
@@ -140,8 +141,8 @@ export default function AdminLayout() {
 
   const handleLogout = async () => {
     let ssoLogoutUrl = ''
+    let detail = `logout for "${user?.username ?? ''}"`
     try {
-      let detail = `logout for "${user?.username ?? ''}"`
       if (hasPermission(`${SVC}/ListSessions`)) {
         const res = await sessionsApi.list({ username: user?.username, status: 'active' })
         const session = res.sessions?.find((s) => s.status === 'active')
@@ -158,9 +159,15 @@ export default function AdminLayout() {
           })}`
         }
       }
+    } catch {
+      // Session metadata is optional. Continue with logout if it cannot be loaded.
+    }
+    try {
       const reply = await authApi.logout({ detail, redirect_uri: `${window.location.origin}/login` })
       ssoLogoutUrl = reply?.sso_logout_url ?? ''
-    } catch { /* ignore — local logout still proceeds */ }
+    } catch (error) {
+      notification.error({ message: t('nav.logout'), description: apiError(error) })
+    }
     clearAuth()
     if (ssoLogoutUrl) {
       window.location.href = ssoLogoutUrl

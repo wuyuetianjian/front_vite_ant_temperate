@@ -25,7 +25,7 @@ function normalizeAuditLog(log: AuditLogEntryWire): AuditLogEntry {
 }
 
 export const auditLogsApi = {
-  list: (params?: PageParams & { action?: string; username?: string; resource_type?: string; start_time?: string; end_time?: string }, signal?: AbortSignal) =>
+  list: (params?: PageParams & { action?: string; username?: string; resource_type?: string; start_time?: string; end_time?: string; category?: 'login' | 'admin' }, signal?: AbortSignal) =>
     client.get<ListAuditLogsReply>('/v1/audit-logs', { params, signal }).then((r) => ({
       ...r.data,
       logs: (r.data.logs ?? []).map((log) => normalizeAuditLog(log)),

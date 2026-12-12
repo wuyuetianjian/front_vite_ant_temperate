@@ -2,8 +2,8 @@ import client from './client'
 import type { User, ListUsersReply, ListUserRoleScopesReply, PageParams } from '../types'
 
 export const usersApi = {
-  list: (params?: PageParams & { search?: string; organization_unit_id?: number; include_descendants?: boolean }) =>
-    client.get<ListUsersReply>('/v1/users', { params }).then((r) => r.data),
+  list: (params?: PageParams & { search?: string; organization_unit_id?: number; include_descendants?: boolean }, signal?: AbortSignal) =>
+    client.get<ListUsersReply>('/v1/users', { params, signal }).then((r) => r.data),
 
   get: (id: number) => client.get<User>(`/v1/users/${id}`).then((r) => r.data),
 

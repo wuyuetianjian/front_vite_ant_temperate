@@ -2,8 +2,8 @@ import client from './client'
 import type { Permission, ListPermissionsReply, PageParams } from '../types'
 
 export const permissionsApi = {
-  list: (params?: PageParams) =>
-    client.get<ListPermissionsReply>('/v1/permissions', { params }).then((r) => r.data),
+  list: (params?: PageParams, signal?: AbortSignal) =>
+    client.get<ListPermissionsReply>('/v1/permissions', { params, signal }).then((r) => r.data),
 
   create: (data: { module: string; action: string; operation?: string; description?: string }) =>
     client.post<Permission>('/v1/permissions', data).then((r) => r.data),
