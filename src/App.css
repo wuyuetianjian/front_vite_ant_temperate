@@ -250,8 +250,8 @@
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   transition: background 150ms ease, border-color 150ms ease, transform 120ms ease;
 }
 
@@ -272,11 +272,9 @@
 .login-box {
   width: 100%;
   max-width: 420px;
-  /* Stronger blur than sidebar for form readability */
-  --glass-blur: 64px;
-  background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  background: var(--glass-sheen) var(--glass-bg);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   border: 1px solid var(--glass-border);
   border-radius: var(--glass-radius-lg);
   padding: 48px 40px;
@@ -285,6 +283,10 @@
     inset 0 1px 0 var(--glass-specular),
     inset 0 -1px 0 rgba(255, 255, 255, 0.06);
   position: relative;
+}
+
+:root[data-theme-preset="glass"] .bg-orb {
+  display: none;
 }
 
 /* top shimmer line */

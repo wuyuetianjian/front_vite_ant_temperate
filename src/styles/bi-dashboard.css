@@ -51,8 +51,8 @@
   align-items: center;
   gap: 12px;
   background: rgba(4, 13, 30, 0.84);
-  backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--bi-border);
 }
 
@@ -327,8 +327,8 @@
   min-width: 0;
   min-height: 0;
   background: var(--bi-card-bg);
-  backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   border: 1px solid var(--bi-border);
   border-radius: 12px;
   padding: 12px 14px;
@@ -997,5 +997,47 @@
   .bi-module-fill,
   .bi-login-btn {
     transition: none;
+  }
+}
+
+/* The dashboard uses a dark chart palette in both application modes. */
+:root[data-theme-preset="glass"] .bi-cockpit {
+  --bi-card-bg: rgb(24 24 27 / 40%);
+  --bi-card-bg-hover: rgb(36 44 66 / 48%);
+  --bi-border: rgb(255 255 255 / 20%);
+  --bi-text-primary: #fff;
+  --bi-text-secondary: rgb(255 255 255 / 75%);
+  background: rgb(9 9 11 / 88%);
+
+  .bi-header,
+  .bi-card {
+    background-image: var(--glass-sheen);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+    box-shadow: var(--glass-shadow);
+  }
+
+  .bi-card { border-radius: var(--glass-radius-lg); }
+  .bi-header {
+    background-color: var(--bi-card-bg);
+    border-radius: 0 0 var(--glass-radius-lg) var(--glass-radius-lg);
+  }
+
+  .bi-metric-tile,
+  .bi-module-detail {
+    background-color: rgb(9 9 11 / 18%);
+    border-radius: var(--glass-radius-md);
+  }
+
+  .bi-login-btn {
+    border-radius: 999px;
+    background: rgb(255 255 255 / 20%);
+    color: #fff;
+    border: 1px solid rgb(255 255 255 / 30%);
+    &:hover { background: rgb(255 255 255 / 30%); transform: none; }
+    @media (prefers-reduced-motion: no-preference) {
+      transition: all 300ms ease-out;
+      &:hover { transform: translateY(-2px); }
+    }
   }
 }

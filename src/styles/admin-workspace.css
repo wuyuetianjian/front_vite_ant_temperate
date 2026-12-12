@@ -23,13 +23,22 @@
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
 }
 
-:root[data-theme-preset="glass"] .admin-sider.ant-layout-sider,
-:root[data-theme-preset="glass"] .admin-user-dock,
-:root[data-theme-preset="glass"] .admin-header.ant-layout-header {
-  background: var(--glass-bg-elevated) !important;
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  border-color: var(--glass-border);
+:root[data-theme-preset="glass"] {
+  .admin-sider.ant-layout-sider,
+  .admin-user-dock,
+  .admin-header.ant-layout-header,
+  .admin-sticky-bar {
+    background: var(--glass-sheen) var(--glass-bg-elevated) !important;
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+    border-color: var(--glass-border) !important;
+    box-shadow: var(--glass-shadow);
+  }
+
+  .admin-sider.ant-layout-sider { border-start-end-radius: var(--glass-radius-lg); }
+  .admin-user-dock { border-end-end-radius: var(--glass-radius-lg); }
+  .admin-header.ant-layout-header { border-radius: 0 0 var(--glass-radius-lg) var(--glass-radius-lg); }
+  .admin-sticky-bar { border-radius: var(--glass-radius-md) var(--glass-radius-md) 0 0; }
 }
 
 .admin-page {
@@ -136,8 +145,14 @@
 :root[data-theme-preset="glass"] .org-pane,
 :root[data-theme-preset="glass"] .org-summary-card,
 :root[data-theme-preset="glass"] .org-chart-shell {
-  background: var(--glass-bg);
+  background: var(--glass-sheen) var(--glass-bg);
   border-color: var(--glass-border);
+  border-radius: var(--glass-radius-lg);
+}
+
+:root[data-theme-preset="glass"] .org-chart-card:not(.is-selected) {
+  background: var(--glass-inner);
+  border-radius: var(--glass-radius-md);
 }
 
 .org-pane-header {
@@ -827,13 +842,6 @@
   border-bottom: none;
   background: var(--ant-color-bg-elevated, var(--theme-bg-surface));
   box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.08);
-}
-
-:root[data-theme-preset="glass"] .admin-sticky-bar {
-  background: var(--glass-bg-elevated);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border-color: var(--glass-border);
 }
 
 /* ── RESPONSIVE ── */

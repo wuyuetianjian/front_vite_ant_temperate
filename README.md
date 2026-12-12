@@ -1,5 +1,10 @@
 # Temperate — Frontend
 
+## 中文 · 液态玻璃外观
+
+默认 glass 预设在登录页、管理工作区和 BI 看板使用弥散流光背景与半透明面板。
+自选壁纸会替换流光，系统开启“减少动态效果”后背景保持静止。其他预设独立生效。
+
 ## 中文 · 新增管理页面的约束
 
 - 先在 `docs/` 写需求和验收场景。复用 Ant Design、全局 `ConfigProvider`、现有国际化、权限路由和 `src/api/client.ts`。业务请求放在 API 层，页面负责字段和操作。复用已有表单、确认弹窗和错误处理，只有重复的业务行为才新增公共组件。
@@ -190,7 +195,10 @@ hook under `src/theme/antd/` returning a full `ConfigProviderProps` — design t
 per-component overrides, and component-level `classNames` effects (e.g. Geek's neon
 glow, MUI's uppercase + ripple buttons, Bootstrap's gradient buttons, Illustration's
 hard drop-shadows). Glass is the only preset that keeps the wallpaper / translucency
-/ blur material (`liquid-glass.css`, scoped to the glass preset); all other presets
+/ blur material (`liquid-glass.css`). The default Glass preset combines animated
+ambient light with translucent panels on login, admin and BI screens. Custom
+wallpapers replace the animation. Reduced motion keeps the ambient light static.
+All other presets
 are styled entirely by their official antd theme. See `docs/theme-system.md`.
 
 Users can additionally customize core tokens (primary / background / surface / text

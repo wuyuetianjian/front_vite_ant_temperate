@@ -168,6 +168,26 @@
   }
 }
 
+:root[data-theme-preset="glass"] {
+  .agent-sidebar,
+  .agent-thread-heading,
+  .agent-composer {
+    border-color: var(--glass-border);
+  }
+
+  .agent-sidebar,
+  .agent-markdown :is(th, :not(pre) > code) {
+    background: var(--glass-inner);
+  }
+
+  .agent-markdown pre,
+  .agent-markdown-table {
+    border: 1px solid var(--glass-border);
+    border-radius: var(--glass-radius-md);
+    background: var(--glass-inner);
+  }
+}
+
 .agent-workspace > .ant-card-body {
   height: max(34rem, calc(100dvh - 10rem));
   min-width: 0;

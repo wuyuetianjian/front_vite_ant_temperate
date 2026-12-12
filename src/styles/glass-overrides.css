@@ -8,8 +8,8 @@
   background: rgba(255, 255, 255, 0.10) !important;
   border-color: var(--glass-border) !important;
   color: var(--glass-text-primary) !important;
-  backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease !important;
 }
 .ant-btn-default:not(:disabled):hover {
@@ -23,19 +23,33 @@
   background: rgba(255, 255, 255, 0.14) !important;
 }
 
-.ant-btn-primary {
-  background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%) !important;
-  border-color: transparent !important;
-  box-shadow:
-    0 4px 20px var(--glass-accent-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
-}
-.ant-btn-primary:not(:disabled):hover {
-  background: linear-gradient(135deg, #60a5fa 0%, #93c5fd 100%) !important;
-  box-shadow:
-    0 8px 28px var(--glass-accent-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.30) !important;
-  transform: translateY(-1px);
+.ant-btn-primary:not(.ant-btn-dangerous) {
+  border-radius: 999px !important;
+  background: var(--glass-sheen) rgb(255 255 255 / 20%) !important;
+  border: 1px solid rgb(255 255 255 / 30%) !important;
+  color: var(--glass-text-primary) !important;
+  font-weight: 600;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 1px var(--glass-specular), 0 4px 14px var(--glass-accent-glow) !important;
+
+  &:not(:disabled, .ant-btn-disabled, .ant-btn-loading):hover {
+    background-color: rgb(255 255 255 / 30%) !important;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: all 300ms ease-out !important;
+    &:not(:disabled, .ant-btn-disabled, .ant-btn-loading):hover {
+      transform: translateY(-2px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none !important;
+    &:hover { transform: none; }
+  }
+
+  &:is(:disabled, .ant-btn-disabled) { opacity: .5; }
 }
 .ant-btn-text:not(.ant-btn-dangerous) {
   color: var(--glass-text-primary) !important;
@@ -49,7 +63,7 @@
 
 /* ── DANGER BUTTONS ── */
 /* text + danger (delete icon, kick button) */
-.ant-btn-text.ant-btn-dangerous {
+.ant-btn-text.ant-btn-dangerous:not(:disabled) {
   color: #ef4444 !important;
 }
 .ant-btn-text.ant-btn-dangerous:not(:disabled):hover {
@@ -78,15 +92,43 @@
   box-shadow: 0 8px 28px rgba(239, 68, 68, 0.45), inset 0 1px 0 rgba(255,255,255,0.25) !important;
 }
 
-/* ── CARD ── */
-.ant-card {
-  background: var(--glass-bg) !important;
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) !important;
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) !important;
+/* ── CARDS AND PORTALS (Ant Design 6) ── */
+.ant-card,
+.ant-table-wrapper .ant-table,
+.ant-modal-container,
+.ant-drawer-section,
+.ant-popover-container,
+.ant-dropdown .ant-dropdown-menu,
+.ant-select-dropdown,
+.ant-menu-submenu-popup .ant-menu,
+.ant-picker-dropdown .ant-picker-panel-container {
+  background: var(--glass-sheen) var(--surface-fill, var(--glass-bg)) !important;
+  -webkit-backdrop-filter: var(--surface-filter, var(--glass-filter)) !important;
+  backdrop-filter: var(--surface-filter, var(--glass-filter)) !important;
   border: 1px solid var(--glass-border) !important;
-  box-shadow: var(--glass-shadow) !important;
-  border-radius: var(--glass-radius-lg) !important;
+  box-shadow: var(--surface-shadow, var(--glass-shadow)) !important;
+  border-radius: var(--surface-radius, var(--glass-radius-lg)) !important;
+  color: var(--glass-text-primary);
 }
+
+.ant-modal-container,
+.ant-drawer-section,
+.ant-popover-container,
+.ant-dropdown .ant-dropdown-menu,
+.ant-select-dropdown,
+.ant-menu-submenu-popup .ant-menu,
+.ant-picker-dropdown .ant-picker-panel-container {
+  --surface-fill: var(--glass-bg-elevated);
+}
+
+.ant-popover-container,
+.ant-dropdown,
+.ant-select-dropdown,
+.ant-menu-submenu-popup,
+.ant-picker-dropdown {
+  --surface-radius: var(--glass-radius-md);
+}
+
 .ant-card-head {
   background: transparent !important;
   border-bottom: 1px solid var(--glass-border) !important;
@@ -96,11 +138,42 @@
   color: var(--glass-text-primary);
 }
 
-/* ── TABLE ── */
-.ant-table-wrapper .ant-table {
-  background: transparent !important;
-  color: var(--glass-text-primary) !important;
+/* Descendant surfaces borrow the outer filter instead of blurring it again. */
+:is(.ant-card, .glass, .ant-modal-container, .ant-drawer-section, .ant-table)
+  :is(.ant-card, .ant-table) {
+  --surface-fill: var(--glass-inner);
+  --surface-filter: none;
+  --surface-shadow: inset 0 1px 1px var(--glass-specular);
+  --surface-radius: var(--glass-radius-md);
 }
+
+:is(h1, h2, h3, h4, h5).ant-typography,
+.ant-statistic-content:not([style*="color"]) {
+  color: var(--glass-text-primary);
+}
+
+.ant-typography-secondary,
+.ant-statistic-title {
+  color: var(--glass-text-secondary);
+}
+
+/* ── TABLE ── */
+.admin-page > .ant-table-wrapper {
+  min-width: 0;
+  overflow: visible !important;
+}
+.admin-page .ant-table-cell-ellipsis .ant-typography code {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-page .ant-table-cell .ant-tag {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .ant-table-wrapper .ant-table-container {
   border-radius: var(--glass-radius-md) !important;
   overflow: hidden;
@@ -128,6 +201,11 @@
 .ant-table-wrapper .ant-table-tbody > tr.ant-table-row-selected > td {
   background: rgba(59, 130, 246, 0.10) !important;
 }
+.ant-table-wrapper .ant-table-cell:is(.ant-table-cell-fix-start, .ant-table-cell-fix-end, .ant-table-cell-fix-left, .ant-table-cell-fix-right) {
+  background: var(--glass-bg-elevated) !important;
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
 .ant-table-wrapper .ant-pagination {
   color: var(--glass-text-primary) !important;
 }
@@ -135,19 +213,8 @@
 /* ── MODAL ── */
 .ant-modal-mask {
   background: rgba(0, 0, 0, 0.22) !important;
-  backdrop-filter: blur(4px) !important;
   -webkit-backdrop-filter: blur(4px) !important;
-}
-.ant-modal-content {
-  background: var(--glass-bg-elevated) !important;
-  backdrop-filter: blur(40px) saturate(var(--glass-saturate)) !important;
-  -webkit-backdrop-filter: blur(40px) saturate(var(--glass-saturate)) !important;
-  border: 1px solid var(--glass-border) !important;
-  border-radius: var(--glass-radius-lg) !important;
-  box-shadow:
-    0 24px 64px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 var(--glass-specular) !important;
-  color: var(--glass-text-primary) !important;
+  backdrop-filter: blur(4px) !important;
 }
 .ant-modal-header {
   background: transparent !important;
@@ -168,16 +235,6 @@
 }
 
 /* ── DROPDOWN / SELECT / PICKER POPUPS ── */
-.ant-dropdown .ant-dropdown-menu,
-.ant-select-dropdown,
-.ant-picker-dropdown .ant-picker-panel-container {
-  background: var(--glass-bg-elevated) !important;
-  backdrop-filter: blur(36px) saturate(var(--glass-saturate)) !important;
-  -webkit-backdrop-filter: blur(36px) saturate(var(--glass-saturate)) !important;
-  border: 1px solid var(--glass-border) !important;
-  border-radius: var(--glass-radius-md) !important;
-  box-shadow: var(--glass-shadow) !important;
-}
 .ant-dropdown .ant-dropdown-menu-item,
 .ant-select-item {
   color: var(--glass-text-primary) !important;
@@ -364,44 +421,27 @@
    (mui/shadcn/geek/…) keep their own component styling untouched. */
 :root[data-theme-preset="glass"] {
 /* ── FORM INPUTS ── */
-.ant-input,
-.ant-input-affix-wrapper,
-.ant-select:not(.ant-select-disabled) .ant-select-selector,
-.ant-picker,
-.ant-input-number {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: var(--glass-border) !important;
-  color: var(--glass-text-primary) !important;
+:is(.ant-input, .ant-input-affix-wrapper, .ant-select-outlined, .ant-picker, .ant-input-number):not(.ant-input-affix-wrapper .ant-input, :disabled, [class*="-disabled"], [class*="-status-error"], [class*="-status-warning"]) {
+  background: var(--glass-field) !important;
+  border-color: var(--glass-field-edge) !important;
+  border-radius: var(--glass-radius-md);
+  box-shadow: var(--glass-field-shadow);
+  color: var(--glass-text-primary);
+
+  &:hover { border-color: var(--glass-specular) !important; }
+  &:is(:focus-within, .ant-select-focused, .ant-picker-focused) {
+    border-color: var(--glass-accent) !important;
+    box-shadow: var(--glass-field-shadow), 0 0 0 3px var(--glass-accent-glow) !important;
+  }
 }
 .ant-input::placeholder,
 .ant-input-affix-wrapper input::placeholder {
   color: var(--glass-text-secondary) !important;
 }
-.ant-input-affix-wrapper .ant-input {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  color: var(--glass-text-primary) !important;
-}
-.ant-input:hover,
-.ant-input-affix-wrapper:not(.ant-input-affix-wrapper-disabled):hover,
-.ant-select:not(.ant-select-disabled):hover .ant-select-selector,
-.ant-picker:hover {
-  border-color: rgba(255, 255, 255, 0.55) !important;
-  background: rgba(255, 255, 255, 0.12) !important;
-}
-.ant-input-affix-wrapper-focused,
-.ant-input:focus,
-.ant-select-focused .ant-select-selector,
-.ant-picker-focused,
-.ant-input-number-focused {
-  border-color: var(--glass-accent) !important;
-  box-shadow: 0 0 0 3px var(--glass-accent-glow) !important;
-  background: rgba(255, 255, 255, 0.12) !important;
-}
 .ant-input-number-handler-wrap {
   background: transparent !important;
 }
+.ant-select-placeholder,
 .ant-select-selection-placeholder {
   color: var(--glass-text-secondary) !important;
 }
@@ -412,12 +452,6 @@
 }
 
 /* ── DRAWER ── */
-.ant-drawer-content {
-  background: var(--glass-bg-elevated) !important;
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) !important;
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) !important;
-  border-left: 1px solid var(--glass-border) !important;
-}
 .ant-drawer-header {
   background: transparent !important;
   border-bottom: 1px solid var(--glass-border) !important;
@@ -431,36 +465,17 @@
 }
 
 /* ── TAG ── */
-/* All tags: pill shape + light glass texture */
+/* The table already filters the backdrop. Preserve semantic tag colors. */
 .ant-tag {
   border-radius: 999px !important;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-}
-
-/* Default/uncolored tags only: full glass treatment */
-.ant-tag:not(.ant-tag-success):not(.ant-tag-error):not(.ant-tag-warning)
-:not(.ant-tag-processing):not(.ant-tag-blue):not(.ant-tag-blue)
-:not(.ant-tag-cyan):not(.ant-tag-green):not(.ant-tag-magenta)
-:not(.ant-tag-red):not(.ant-tag-orange):not(.ant-tag-gold)
-:not(.ant-tag-lime):not(.ant-tag-geekblue):not(.ant-tag-volcano) {
-  background: rgba(255, 255, 255, 0.12) !important;
-  border-color: var(--glass-border) !important;
-  color: var(--glass-text-primary) !important;
-}
-&[data-theme="dark"] .ant-tag:not(.ant-tag-success):not(.ant-tag-error):not(.ant-tag-warning)
-:not(.ant-tag-processing):not(.ant-tag-blue):not(.ant-tag-blue)
-:not(.ant-tag-cyan):not(.ant-tag-green):not(.ant-tag-magenta)
-:not(.ant-tag-red):not(.ant-tag-orange):not(.ant-tag-gold)
-:not(.ant-tag-lime):not(.ant-tag-geekblue):not(.ant-tag-volcano) {
-  background: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 1px 1px var(--glass-specular);
 }
 
 /* ── TOOLTIP ── */
-.ant-tooltip .ant-tooltip-inner {
+.ant-tooltip .ant-tooltip-container {
   background: rgba(15, 15, 25, 0.80) !important;
-  backdrop-filter: blur(16px) !important;
   -webkit-backdrop-filter: blur(16px) !important;
+  backdrop-filter: blur(16px) !important;
   border: 1px solid var(--glass-border) !important;
   border-radius: var(--glass-radius-sm) !important;
   color: rgba(255, 255, 255, 0.90) !important;
@@ -509,14 +524,6 @@
 }
 
 /* ── POPCONFIRM / POPOVER ── */
-.ant-popover-content .ant-popover-inner {
-  background: var(--glass-bg-elevated) !important;
-  backdrop-filter: blur(36px) saturate(var(--glass-saturate)) !important;
-  -webkit-backdrop-filter: blur(36px) saturate(var(--glass-saturate)) !important;
-  border: 1px solid var(--glass-border) !important;
-  box-shadow: var(--glass-shadow) !important;
-  border-radius: var(--glass-radius-md) !important;
-}
 .ant-popover-title {
   color: var(--glass-text-primary) !important;
   border-bottom: 1px solid var(--glass-border) !important;

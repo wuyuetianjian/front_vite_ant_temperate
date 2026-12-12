@@ -114,7 +114,7 @@ export default function SetupPage() {
       alignItems: 'center',
       justifyContent: 'center',
       padding: '24px 16px',
-      background: token.colorBgLayout,
+      background: `var(--setup-background, ${token.colorBgLayout})`,
     }}>
       {/* Branding */}
       <Space align="center" style={{ marginBottom: 32 }}>
