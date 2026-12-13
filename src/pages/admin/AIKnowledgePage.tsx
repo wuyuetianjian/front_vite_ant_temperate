@@ -24,12 +24,12 @@ export default function AIKnowledgePage() {
   ]
 
   return (
-    <>
+    <div className="ai-console-stack">
       <div className="admin-page-header">
         <Typography.Title level={4} className="admin-page-title">{t('aiConsole.knowledge')}</Typography.Title>
       </div>
       {tabs.length ? <Tabs items={tabs} /> : <Alert type="warning" showIcon title={t('aiConsole.workspaceForbidden')} />}
-    </>
+    </div>
   )
 }
 
@@ -139,10 +139,10 @@ function Inventory({ canPolicy }: { canPolicy: boolean }) {
                 { title: label('removed'), dataIndex: 'removed_count', render: (value?: number) => value ?? 0 },
               ] : []),
             ]} />}
-          <Space wrap className="ai-console-feedback">
+          <Space wrap className="ai-cursor-actions">
             <Button disabled={loading || !previous.length} onClick={back}>{label('previous')}</Button>
             <Button disabled={loading || !page?.next_cursor} onClick={next}>{label('next')}</Button>
-            <Button disabled={loading} onClick={reload}>{t('common.refresh')}</Button>
+            <Button loading={loading} onClick={reload}>{t('common.refresh')}</Button>
           </Space>
           {file && <FileACL scope={scope} file={file} close={() => setFile(undefined)} saved={() => { setFile(undefined); reload() }} />}
         </>

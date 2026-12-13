@@ -19,12 +19,14 @@
 .agent-sidebar {
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   border-inline-end: 1px solid var(--agent-line);
   background: color-mix(in srgb, var(--theme-primary, currentColor) 4%, transparent);
   padding: 12px 8px;
 }
 
 .agent-sidebar-heading {
+  width: 100%;
   justify-content: space-between;
   padding: 4px 6px 10px;
 }
@@ -38,6 +40,7 @@
 
 .agent-thread-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 12px 16px;
@@ -45,12 +48,14 @@
 }
 
 .agent-thread-title {
-  flex: 1;
+  flex: 1 1 8rem;
   min-width: 0;
 }
 
-.agent-model {
-  width: clamp(120px, 27vw, 220px);
+.agent-thread-heading .agent-model {
+  flex: 1 1 120px;
+  max-width: 220px;
+  min-width: 0;
 }
 
 .agent-messages {
@@ -146,6 +151,9 @@
 
 .agent-composer {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 45dvh;
+  overflow-y: auto;
   gap: 8px;
   padding: 12px 16px max(14px, env(safe-area-inset-bottom));
   border-block-start: 1px solid var(--agent-line);
@@ -157,7 +165,7 @@
     grid-template-rows: auto minmax(0, 1fr);
   }
   .agent-sidebar {
-    max-height: 28vh;
+    max-height: 22dvh;
     border-inline-end: 0;
     border-block-end: 1px solid var(--agent-line);
   }
@@ -169,6 +177,15 @@
 }
 
 :root[data-theme-preset="glass"] {
+  .agent-workspace > .ant-card-body {
+    border-radius: inherit;
+  }
+
+  .agent-composer:focus-within {
+    box-shadow: inset 0 2px 0 var(--glass-accent-glow);
+    background: var(--glass-inner);
+  }
+
   .agent-sidebar,
   .agent-thread-heading,
   .agent-composer {
@@ -205,11 +222,32 @@
   }
 
   .agent-thread-heading {
-    flex-wrap: wrap;
+    gap: 8px;
+    padding-block: 8px;
   }
 
-  .agent-composer {
-    max-height: 45dvh;
-    overflow-y: auto;
+  .agent-thread-title {
+    flex-basis: 100%;
   }
+}
+
+.agent-thread-heading .ant-tag {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agent-composer {
+    transition: background-color 180ms ease-out, box-shadow 180ms ease-out;
+  }
+
+  .agent-message-content {
+    animation: agent-message-in 160ms ease-out;
+  }
+}
+
+@keyframes agent-message-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }

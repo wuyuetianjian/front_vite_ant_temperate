@@ -49,17 +49,12 @@ export default function ProfilePage() {
         <Typography.Title level={4} className="admin-page-title">{t('profile.title')}</Typography.Title>
       </div>
 
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 360px), 1fr))',
-        gap: 16,
-        alignItems: 'stretch',
-      }}>
+      <div className="admin-profile-grid">
         <ThemePresetPanel />
 
         {/* 账户信息 — 始终撑满整行 */}
         <Card variant="borderless" style={{ borderRadius: 12, gridColumn: '1 / -1' }}>
-          <Space align="start" size={20} style={{ marginBottom: 24 }}>
+          <Space className="admin-profile-identity" align="center" size={16} style={{ marginBottom: 24 }}>
             <Avatar size={64} icon={<UserOutlined />} style={{ background: token.colorPrimary }} />
             <div>
               <Typography.Title level={4} style={{ margin: 0 }}>
@@ -122,7 +117,7 @@ export default function ProfilePage() {
             <Typography.Paragraph type="secondary" style={{ marginBottom: 16 }}>
               {t('twoFactor.description')}
             </Typography.Paragraph>
-            <Space>
+            <Space wrap>
               <Tag color={user?.totp_enabled ? 'success' : 'default'}>
                 {user?.totp_enabled ? t('twoFactor.enabled') : t('twoFactor.disabled')}
               </Tag>

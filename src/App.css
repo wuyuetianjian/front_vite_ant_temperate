@@ -11,6 +11,48 @@
   width: min(100%, 560px);
 }
 
+.forbidden-page .ant-result-title {
+  color: var(--glass-text-primary);
+}
+
+.forbidden-page .ant-result-subtitle {
+  color: var(--glass-text-secondary);
+}
+
+:root[data-theme-preset="glass"] .forbidden-page .ant-result {
+  padding: clamp(28px, 6vw, 56px);
+  border: 1px solid var(--glass-border);
+  border-radius: 28px;
+  background: var(--glass-sheen) var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-shadow);
+}
+
+.setup-page {
+  min-height: 100svh;
+  width: 100%;
+}
+
+.setup-card {
+  min-width: 0;
+}
+
+.setup-credentials {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:root[data-theme-preset="glass"] .setup-credentials {
+  background: color-mix(in srgb, var(--glass-bg) 45%, transparent) !important;
+  border-color: var(--glass-border) !important;
+  border-radius: 16px !important;
+}
+
+:root[data-theme-preset="glass"][data-theme="dark"] .setup-credentials {
+  background: rgb(0 0 0 / 22%) !important;
+}
+
 .login-page {
   min-height: 100svh;
   display: grid;
@@ -407,6 +449,53 @@
   .login-heading { margin-bottom: 28px; }
   .login-heading h1.ant-typography { font-size: 24px; }
   .login-box { padding: 32px 24px; border-radius: var(--glass-radius-md); }
+}
+
+.login-form .ant-form-item:focus-within label { color: var(--glass-accent); }
+
+/* Make the complete input surface large enough for touch, including password fields. */
+.login-form :is(.ant-input-affix-wrapper, .ant-input:not(.ant-input-affix-wrapper .ant-input)) {
+  min-height: 42px;
+}
+
+.login-form input[autocomplete="one-time-code"] {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .18em;
+}
+
+.login-form input[autocomplete="one-time-code"]::placeholder { letter-spacing: normal; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-form, .setup-card, .forbidden-page .ant-result {
+    animation: auth-reveal 240ms ease-out;
+  }
+
+}
+
+@keyframes auth-reveal {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-toolbar-btn:hover { transform: none; }
+
+  .auth-character,
+  .auth-eye-row,
+  .animated-eye,
+  .animated-eye-pupil,
+  .animated-pupil,
+  .yellow-mouth,
+  .login-toolbar-btn,
+  .login-button {
+    transition: none !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .forbidden-page { padding: 16px; }
+  .setup-page { padding-inline: 12px !important; }
+  .setup-card .ant-card-body { padding: 24px 18px !important; }
 }
 
 @media (max-width: 460px) {

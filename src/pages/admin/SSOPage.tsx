@@ -9,6 +9,7 @@ import {
   CheckCircleOutlined, StopOutlined, KeyOutlined, ReloadOutlined,
 } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
+import './account-lists.css'
 import { ssoApi } from '../../api/sso'
 import { apiError } from '../../api/client'
 import { settingsApi } from '../../api/settings'
@@ -369,6 +370,7 @@ export default function SSOPage() {
       render: (enabled: boolean, r) => (
         <Switch
           size="small"
+          aria-label={r.name}
           checked={enabled}
           checkedChildren={<CheckCircleOutlined />}
           unCheckedChildren={<StopOutlined />}
@@ -384,14 +386,14 @@ export default function SSOPage() {
       render: (_, r) => (
         <Space size={4}>
           <Tooltip title={t('sso.edit')}>
-            <Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEdit(r)} />
+            <Button type="text" size="small" aria-label={t('sso.edit')} icon={<EditOutlined />} onClick={() => openEdit(r)} />
           </Tooltip>
           <Popconfirm
             title={t('sso.deleteConfirm', { name: r.name })}
             onConfirm={() => handleDelete(r.id)}
           >
             <Tooltip title={t('common.delete')}>
-              <Button type="text" size="small" danger icon={<DeleteOutlined />} />
+              <Button type="text" size="small" danger aria-label={t('common.delete')} icon={<DeleteOutlined />} />
             </Tooltip>
           </Popconfirm>
         </Space>
@@ -402,11 +404,11 @@ export default function SSOPage() {
   const fields = FIELDS[selectedType] ?? []
 
   return (
-    <div className="admin-page">
+    <div className="admin-page account-list-page">
       <div className="admin-page-header">
         <Title level={4} className="admin-page-title">{t('sso.title')}</Title>
         <Space wrap>
-          <Button icon={<ReloadOutlined />} onClick={() => void load()}>{t('common.refresh')}</Button>
+          <Button loading={loading} icon={<ReloadOutlined />} onClick={() => void load()}>{t('common.refresh')}</Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
             {t('sso.create')}
           </Button>
@@ -423,6 +425,7 @@ export default function SSOPage() {
           </Col>
           <Col>
             <Switch
+              aria-label={t('sso.localAuth')}
               checked={localAuthEnabled}
               loading={savingLocalAuth}
               disabled={!canEditLocalAuth}
@@ -439,7 +442,7 @@ export default function SSOPage() {
         showIcon
         message={t('sso.callbackHint')}
         description={
-          <Text code copyable style={{ fontSize: 13 }}>
+          <Text code copyable className="sso-callback" style={{ fontSize: 13 }}>
             {`${apiOrigin()}/v1/sso/callback/{id}`}
           </Text>
         }

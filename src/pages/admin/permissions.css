@@ -68,26 +68,6 @@
   overflow-wrap: anywhere;
 }
 
-:root[data-theme-preset="glass"] .permissions-page {
-  .admin-page-header .ant-btn-primary {
-    background: var(--glass-sheen) color-mix(in srgb, var(--glass-accent) 16%, var(--glass-field)) !important;
-    min-height: 36px;
-  }
-
-  .ant-table-wrapper .ant-table-tbody > tr:is(:hover, :focus-within) > td,
-  .ant-table-wrapper .ant-table-tbody > tr.ant-table-expanded-row > td {
-    background: color-mix(in srgb, var(--glass-accent) 8%, transparent) !important;
-  }
-
-  .ant-table-wrapper .ant-table-tbody > tr > td {
-    border-bottom-color: color-mix(in srgb, var(--glass-text-primary) 8%, transparent) !important;
-  }
-
-  .permissions-reset:disabled {
-    opacity: .48;
-  }
-}
-
 @container (max-width: 620px) {
   .permissions-filters {
     grid-template-columns: minmax(0, 1fr) auto auto;
@@ -101,30 +81,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .permissions-heading,
-  .permissions-filters,
   .permission-details {
-    animation: permission-reveal 220ms ease-out;
+    animation: admin-reveal 220ms ease-out;
   }
-
-  .permissions-page .ant-table-tbody > tr > td {
-    transition: background-color 180ms ease-out;
-  }
-
-  .permissions-page .ant-btn:not(:disabled) {
-    transition: transform 180ms ease-out, background-color 180ms ease-out, box-shadow 180ms ease-out;
-  }
-
-  .permissions-page .ant-btn:not(:disabled):active {
-    transform: scale(.96);
-  }
-
-  .permissions-page .ant-btn-text:not(:disabled):hover {
-    transform: translateY(-2px);
-  }
-}
-
-@keyframes permission-reveal {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
 }

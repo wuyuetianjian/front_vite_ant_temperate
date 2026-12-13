@@ -596,6 +596,8 @@ export default function LoginPage() {
                       suffix={
                         <button
                           className="password-toggle"
+                          aria-pressed={showPassword}
+                          onMouseDown={(event) => event.preventDefault()}
                           type="button"
                           aria-label={showPassword ? t('login.hidePassword') : t('login.showPassword')}
                           onClick={() => setShowPassword((v) => !v)}

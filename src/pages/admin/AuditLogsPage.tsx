@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  App as AntdApp, Button, DatePicker, Input, Select, Space, Tabs, Tag, Typography, type TableProps,
+  App as AntdApp, Button, DatePicker, Input, Select, Tabs, Tag, Typography, type TableProps,
 } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useTranslation } from 'react-i18next'
+import './account-lists.css'
 import { auditLogsApi } from '../../api/auditLogs'
 import { apiError } from '../../api/client'
 import AuditDetailPopover from '../../components/AuditDetailModal'
@@ -214,11 +215,11 @@ export default function AuditLogsPage() {
   ]
 
   const filterBar = (
-    <Space wrap style={{ marginBottom: 16 }}>
+    <div className="admin-toolbar account-filters audit-filters" role="search" aria-label={t('auditLogs.title')}>
       <Input.Search
         allowClear
         placeholder={t('auditLogs.filterUser')}
-        style={{ width: 180 }}
+        aria-label={t('auditLogs.filterUser')}
         value={filters.user}
         onChange={(e) => setFilters((f) => ({ ...f, user: e.target.value }))}
         onSearch={(val) => handleSearch({ user: val.trim() })}
@@ -226,17 +227,19 @@ export default function AuditLogsPage() {
       {tab === 'admin' && (
         <>
           <Select
+            showSearch={{ optionFilterProp: 'label' }}
             allowClear
             placeholder={t('auditLogs.filterAction')}
-            style={{ width: 160 }}
+            aria-label={t('auditLogs.filterAction')}
             value={filters.action}
             onChange={(v) => handleSearch({ action: v })}
             options={ADMIN_ACTIONS.map((a) => ({ value: a, label: translateAction(a) }))}
           />
           <Select
+            showSearch={{ optionFilterProp: 'label' }}
             allowClear
             placeholder={t('auditLogs.filterResourceType')}
-            style={{ width: 160 }}
+            aria-label={t('auditLogs.filterResourceType')}
             value={filters.resourceType}
             onChange={(v) => handleSearch({ resourceType: v })}
             options={RESOURCE_TYPES.map((r) => ({ value: r, label: translateResource(r) }))}
@@ -247,11 +250,11 @@ export default function AuditLogsPage() {
         value={filters.timeRange}
         onChange={(range) => handleSearch({ timeRange: range ? [range[0]!, range[1]!] : null })}
         presets={rangePresets}
-        style={{ width: 240 }}
+        className="audit-date-range"
       />
       <Button type="primary" onClick={() => handleSearch()}>{t('common.search')}</Button>
       <Button onClick={handleReset}>{t('common.reset')}</Button>
-    </Space>
+    </div>
   )
 
   const tableNode = (columns: TableProps<AuditLogEntry>['columns']) => (
@@ -269,10 +272,10 @@ export default function AuditLogsPage() {
   )
 
   return (
-    <div className="admin-page">
+    <div className="admin-page account-list-page">
       <div className="admin-page-header">
         <Typography.Title level={4} className="admin-page-title">{t('auditLogs.title')}</Typography.Title>
-        <Button icon={<ReloadOutlined />} onClick={reload}>
+        <Button loading={loading} icon={<ReloadOutlined />} onClick={reload}>
           {t('common.refresh')}
         </Button>
       </div>

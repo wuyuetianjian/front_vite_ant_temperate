@@ -1112,6 +1112,7 @@ export default function BiDashboardPage() {
                     key={d.key}
                     type="button"
                     className={`bi-region-row${isActive ? ' is-active' : ''}`}
+                    aria-pressed={pinnedRegion === d.key}
                     onMouseEnter={() => setHoveredRegion(d.key)}
                     onMouseLeave={() => setHoveredRegion(null)}
                     onClick={() => setPinnedRegion((prev) => (prev === d.key ? null : d.key))}
@@ -1156,6 +1157,7 @@ export default function BiDashboardPage() {
                 key={m.key}
                 type="button"
                 className={`bi-module-row${selectedModule === m.key ? ' is-active' : ''}`}
+                aria-pressed={selectedModule === m.key}
                 onMouseEnter={() => setSelectedModule(m.key)}
                 onClick={() => setSelectedModule(m.key)}
               >
@@ -1220,6 +1222,7 @@ export default function BiDashboardPage() {
                     key={item.id}
                     type="button"
                     className={`bi-feed-row${expanded ? ' is-expanded' : ''}`}
+                    aria-expanded={expanded}
                     onClick={() => setExpandedFeedId((prev) => (prev === item.id ? null : item.id))}
                   >
                     <div className="bi-feed-main">
@@ -1264,6 +1267,7 @@ export default function BiDashboardPage() {
                     key={key}
                     type="button"
                     className={`bi-resource-btn${selectedResource === key ? ' is-active' : ''}`}
+                    aria-pressed={selectedResource === key}
                     onClick={() => setSelectedResource(key)}
                   >
                     <span className="bi-resource-val" style={{ color: item.color }}>{item.val}%</span>

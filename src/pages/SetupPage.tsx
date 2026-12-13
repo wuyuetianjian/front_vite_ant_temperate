@@ -10,6 +10,7 @@ import { authApi } from '../api/auth'
 import { apiError } from '../api/client'
 import { useAuthStore } from '../store/auth'
 import { useSystemSettingsStore } from '../store/systemSettings'
+import '../App.css'
 
 const { Title, Text, Paragraph } = Typography
 
@@ -100,14 +101,14 @@ export default function SetupPage() {
 
   if (fetching) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div className="setup-loading" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <Spin size="large" />
       </div>
     )
   }
 
   return (
-    <div style={{
+    <main className="setup-page" style={{
       minHeight: '100vh',
       display: 'flex',
       flexDirection: 'column',
@@ -122,6 +123,7 @@ export default function SetupPage() {
       </Space>
 
       <Card
+        className="setup-card"
         style={{
           width: '100%',
           maxWidth: 480,
@@ -149,7 +151,7 @@ export default function SetupPage() {
         />
 
         {/* Initial credentials block */}
-        <div style={{
+        <div className="setup-credentials" style={{
           background: token.colorFillAlter,
           border: `1px solid ${token.colorBorderSecondary}`,
           borderRadius: 10,
@@ -254,6 +256,6 @@ export default function SetupPage() {
           {t('setup.note')}
         </Paragraph>
       </Card>
-    </div>
+    </main>
   )
 }

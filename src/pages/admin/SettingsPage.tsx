@@ -142,13 +142,8 @@ export default function SettingsPage() {
       </div>
 
       <Spin spinning={loading}>
-        <Form form={form} layout="vertical" onFinish={handleSubmit} onValuesChange={() => setIsDirty(true)}>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 440px), 1fr))',
-            gap: 24,
-            alignItems: 'stretch',
-          }}>
+        <Form form={form} layout="vertical" scrollToFirstError={{ block: 'center', focus: true }} onFinish={handleSubmit} onValuesChange={() => setIsDirty(true)}>
+          <div className="admin-settings-grid">
             {/* 外观设置 — 内容较多，始终撑满整行 */}
             <Card title={t('settings.appearance')} style={{ gridColumn: '1 / -1' }}>
               <Typography.Paragraph type="secondary" style={{ marginBottom: 20 }}>
@@ -189,7 +184,7 @@ export default function SettingsPage() {
 
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 20, flexWrap: 'wrap' }}>
                 <div style={{
-                  width: 240, height: 135, flexShrink: 0,
+                  width: 'min(100%, 240px)', aspectRatio: '16 / 9',
                   borderRadius: 'var(--glass-radius-sm)',
                   border: '1px solid var(--glass-border)',
                   overflow: 'hidden',
@@ -229,7 +224,7 @@ export default function SettingsPage() {
 
               <Typography.Title level={5} style={{ marginTop: 28 }}>{t('settings.defaultTheme')}</Typography.Title>
               <Typography.Paragraph type="secondary">{t('settings.defaultThemeHint')}</Typography.Paragraph>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0 16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0 16px' }}>
                 <Form.Item label={t('settings.defaultThemePreset')} name="default_theme_preset"><Select options={themePresets.map((item) => ({ value: item.key, label: t(`theme.presets.${item.key}`) }))} /></Form.Item>
                 <Form.Item label={t('settings.defaultThemeMode')} name="default_theme_mode"><Select options={[{ value: 'light', label: t('theme.light') }, { value: 'dark', label: t('theme.dark') }, { value: 'system', label: t('theme.system') }]} /></Form.Item>
                 <Form.Item name="default_theme_config" hidden><Input /></Form.Item>
@@ -297,7 +292,7 @@ export default function SettingsPage() {
               <Typography.Text type={isDirty ? 'warning' : 'secondary'} style={{ fontSize: 13 }}>
                 {isDirty ? t('settings.unsavedChanges') : t('settings.defaultThemeHint')}
               </Typography.Text>
-              <Space>
+              <Space wrap>
                 {isDirty && (
                   <Button onClick={handleDiscard} disabled={submitting}>
                     {t('settings.discardChanges')}

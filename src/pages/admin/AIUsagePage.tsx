@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, Button, Card, Col, Row, Select, Space, Statistic, Typography } from 'antd'
-import { ReloadOutlined } from '@ant-design/icons'
+import { FilterOutlined, ReloadOutlined, UndoOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { agentRegistryApi } from '../../api/agentRegistry'
 import { auditLogsApi } from '../../api/auditLogs'
@@ -75,7 +75,7 @@ function UsageSummary({ revision }: { revision: number }) {
 
 function AIAudit({ revision }: { revision: number }) {
   const { t, i18n } = useTranslation()
-  const [type, setType] = useState<(typeof resourceTypes)[number]>('ai_run')
+  const [type, setType] = useState<(typeof resourceTypes)[number]>(resourceTypes[0])
   const pageSize = config.defaultPageSize
   const fetchPage = useCallback(async ({ page_size, page_token, signal }: ListPageRequest) => {
     const data = await auditLogsApi.list({ resource_type: type, category: 'admin', page_size, page_token }, signal)
@@ -86,9 +86,18 @@ function AIAudit({ revision }: { revision: number }) {
   useEffect(() => { reload() }, [revision, reload])
   return (
     <Card title={t('aiConsole.audit')}>
-      <Select aria-label={t('auditLogs.resourceType')} value={type} onChange={value => { setType(value); setPage(1) }} options={
-        resourceTypes.map(value => ({ value, label: t(`aiConsole.auditTypes.${value}`) }))
-      } className="ai-audit-filter" />
+      <div className="admin-toolbar ai-audit-filter">
+        <Select
+          prefix={<FilterOutlined />}
+          showSearch={{ optionFilterProp: 'label' }}
+          aria-label={t('auditLogs.resourceType')}
+          value={type}
+          onChange={value => { setType(value); setPage(1) }}
+          options={resourceTypes.map(value => ({ value, label: t(`aiConsole.auditTypes.${value}`) }))}
+        />
+        <Button disabled={type === resourceTypes[0] && page === 1} icon={<UndoOutlined />}
+          onClick={() => { setType(resourceTypes[0]); setPage(1) }}>{t('common.reset')}</Button>
+      </div>
       {error !== undefined && <Alert type="error" showIcon title={apiError(error)} className="ai-console-feedback" />}
       <ListTable rowKey="id" size="small" loading={loading} dataSource={logs} scroll={{ x: 'max-content' }}
         page={page} pageSize={pageSize} total={total} onPageChange={setPage}

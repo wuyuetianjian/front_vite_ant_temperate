@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Outlet, useNavigate, useLocation, Link } from 'react-router-dom'
 import {
   App as AntdApp, Avatar, Breadcrumb, Button, Drawer, Dropdown, Input, Layout, Menu, Modal, Space,
@@ -321,6 +321,11 @@ export default function AdminLayout() {
     )
   }, [cmdQuery, commandTargets])
 
+  const commandList = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (cmdOpen) commandList.current?.children[cmdIndex]?.scrollIntoView({ block: 'nearest' })
+  }, [cmdOpen, cmdIndex, cmdQuery])
+
   const breadcrumbItems = useMemo(() => {
     const map: Record<string, string> = {
       dashboard: t('nav.dashboard'),
@@ -396,11 +401,10 @@ export default function AdminLayout() {
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
 
   const renderBrandHeader = (isCompact: boolean) => (
-    <div
-      onClick={() => {
-        setMobileMenuOpen(false)
-        navigate('/')
-      }}
+    <Link
+      to="/"
+      aria-label={t('nav.cockpit')}
+      onClick={() => setMobileMenuOpen(false)}
       style={{
         height: 56, display: 'flex', alignItems: 'center',
         justifyContent: isCompact ? 'center' : 'flex-start',
@@ -428,7 +432,7 @@ export default function AdminLayout() {
           {systemSettings.service_name}
         </Typography.Text>
       )}
-    </div>
+    </Link>
   )
 
   return (
@@ -468,7 +472,9 @@ export default function AdminLayout() {
 
           {/* Profile dock intentionally outside the navigation container */}
           <Tooltip title={collapsed ? `${displayName} · ${t('nav.profile')}` : undefined} placement="right">
-            <div
+            <Link
+              to="/admin/profile"
+              aria-label={t('nav.profile')}
               className="admin-user-dock"
               style={{
                 position: 'fixed',
@@ -487,7 +493,6 @@ export default function AdminLayout() {
                 cursor: 'pointer',
                 transition: 'width 0.2s, padding 0.2s',
               }}
-              onClick={() => navigate('/admin/profile')}
             >
               <Avatar size={32} icon={<UserOutlined />} style={{ flexShrink: 0, background: token.colorPrimary }} />
               {!collapsed && (
@@ -495,7 +500,7 @@ export default function AdminLayout() {
                   {displayName}
                 </Typography.Text>
               )}
-            </div>
+            </Link>
           </Tooltip>
         </>
       ) : (
@@ -518,7 +523,8 @@ export default function AdminLayout() {
               theme={isDark ? 'dark' : 'light'}
             />
           </div>
-          <div
+          <Link
+            to="/admin/profile"
             style={{
               height: USER_DOCK_HEIGHT,
               padding: '0 14px',
@@ -528,18 +534,15 @@ export default function AdminLayout() {
               gap: 10,
               cursor: 'pointer',
             }}
-            onClick={() => {
-              setMobileMenuOpen(false)
-              navigate('/admin/profile')
-            }}
+            onClick={() => setMobileMenuOpen(false)}
           >
             <Avatar size={32} icon={<UserOutlined />} style={{ flexShrink: 0, background: token.colorPrimary }} />
             <Typography.Text ellipsis style={{ flex: 1, fontSize: 13 }}>{displayName}</Typography.Text>
-          </div>
+          </Link>
         </Drawer>
       )}
 
-      <Layout style={{
+      <Layout className="admin-main" style={{
         marginLeft: isMobile ? 0 : (collapsed ? SIDER_COLLAPSED_WIDTH : SIDER_WIDTH),
         transition: 'margin-left 0.2s',
         background: 'transparent',
@@ -551,6 +554,8 @@ export default function AdminLayout() {
               <Button
                 type="text"
                 icon={(isMobile ? !mobileMenuOpen : collapsed) ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+                aria-label={t('nav.toggleSidebar')}
+                aria-expanded={isMobile ? mobileMenuOpen : !collapsed}
                 onClick={toggleCollapsed}
                 style={{ color: 'var(--glass-text-primary)' }}
               />
@@ -567,6 +572,9 @@ export default function AdminLayout() {
               <button
                 type="button"
                 className="admin-cmd-trigger"
+                aria-label={t('nav.quickJump')}
+                aria-haspopup="dialog"
+                aria-expanded={cmdOpen}
                 onClick={() => {
                   setCmdQuery('')
                   setCmdIndex(0)
@@ -582,6 +590,7 @@ export default function AdminLayout() {
             <Tooltip title={t('nav.cockpit')}>
               <Button
                 type="text"
+                aria-label={t('nav.cockpit')}
                 icon={<FundProjectionScreenOutlined />}
                 onClick={() => navigate('/')}
                 style={{ color: 'var(--glass-text-primary)' }}
@@ -590,6 +599,7 @@ export default function AdminLayout() {
 
             {/* Language switch */}
             <Dropdown
+              trigger={['hover', 'click']}
               menu={{
                 items: [
                   { key: 'zh', label: '中文' },
@@ -601,12 +611,13 @@ export default function AdminLayout() {
               placement="bottomRight"
             >
               <Tooltip title={t('nav.switchLanguage')}>
-                <Button type="text" icon={<GlobalOutlined />} style={{ color: 'var(--glass-text-primary)' }} />
+                <Button type="text" aria-label={t('nav.switchLanguage')} icon={<GlobalOutlined />} style={{ color: 'var(--glass-text-primary)' }} />
               </Tooltip>
             </Dropdown>
 
             {/* Theme switch */}
             <Dropdown
+              trigger={['hover', 'click']}
               menu={{
                 items: themeItems,
                 selectedKeys: [preset],
@@ -615,18 +626,18 @@ export default function AdminLayout() {
               placement="bottomRight"
             >
               <Tooltip title={t('nav.switchTheme')}>
-                <Button type="text" icon={isDark ? <MoonOutlined /> : <SunOutlined />} style={{ color: 'var(--glass-text-primary)' }} />
+                <Button type="text" aria-label={t('nav.switchTheme')} icon={isDark ? <MoonOutlined /> : <SunOutlined />} style={{ color: 'var(--glass-text-primary)' }} />
               </Tooltip>
             </Dropdown>
 
             {/* User menu */}
-            <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
-              <Space style={{ cursor: 'pointer', padding: '0 4px' }}>
+            <Dropdown trigger={['hover', 'click']} menu={{ items: userMenuItems }} placement="bottomRight">
+              <button type="button" className="admin-user-trigger" aria-label={displayName}>
                 <Avatar size={28} icon={<UserOutlined />} style={{ background: token.colorPrimary }} />
                 <Typography.Text className="admin-hide-mobile" style={{ fontSize: 13, color: 'var(--glass-text-primary)' }}>
                   {displayName}
                 </Typography.Text>
-              </Space>
+              </button>
             </Dropdown>
           </Space>
         </Header>
@@ -649,6 +660,11 @@ export default function AdminLayout() {
         <Input
           autoFocus
           prefix={<SearchOutlined style={{ color: 'var(--ant-color-text-quaternary)' }} />}
+          aria-label={t('nav.quickJump')}
+          role="combobox"
+          aria-expanded={cmdOpen}
+          aria-controls="admin-command-list"
+          aria-activedescendant={filteredCommands[cmdIndex] ? `command-${filteredCommands[cmdIndex].key}` : undefined}
           placeholder={t('nav.quickJumpPlaceholder')}
           allowClear
           value={cmdQuery}
@@ -657,6 +673,7 @@ export default function AdminLayout() {
             setCmdIndex(0)
           }}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return
             if (e.key === 'ArrowDown') {
               e.preventDefault()
               setCmdIndex((i) => Math.min(Math.max(filteredCommands.length - 1, 0), i + 1))
@@ -672,7 +689,7 @@ export default function AdminLayout() {
           }}
           style={{ marginBottom: 10 }}
         />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 320, overflowY: 'auto' }}>
+        <div ref={commandList} id="admin-command-list" role="listbox" aria-label={t('nav.quickJump')} className="admin-cmd-list">
           {filteredCommands.length === 0 ? (
             <Typography.Text type="secondary" style={{ textAlign: 'center', padding: '20px 0' }}>
               {t('nav.quickJumpEmpty')}
@@ -682,8 +699,12 @@ export default function AdminLayout() {
               <button
                 key={item.key}
                 type="button"
+                role="option"
+                id={`command-${item.key}`}
+                aria-selected={idx === cmdIndex}
+                tabIndex={-1}
                 className={`admin-cmd-item${idx === cmdIndex ? ' is-active' : ''}`}
-                onMouseEnter={() => setCmdIndex(idx)}
+                onMouseMove={() => setCmdIndex(idx)}
                 onClick={() => {
                   setCmdOpen(false)
                   navigate(item.path)

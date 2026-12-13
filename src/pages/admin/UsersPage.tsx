@@ -17,6 +17,7 @@ import {
   VerticalAlignMiddleOutlined,
 } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
+import './account-lists.css'
 import { usersApi } from '../../api/users'
 import { canGrantRole, listAllRoles } from '../../api/options'
 import { organizationsApi } from '../../api/organizations'
@@ -1482,11 +1483,11 @@ export default function UsersPage() {
   const allExpanded = allExpandableKeys.length > 0 && allExpandableKeys.every((k) => expandedOrganizationKeys.includes(k))
 
   return (
-    <div className="admin-page">
+    <div className="admin-page account-list-page">
       <div className="admin-page-header">
         <Typography.Title level={4} className="admin-page-title">{t('users.title')}</Typography.Title>
         <Space wrap>
-          <Button icon={<ReloadOutlined />} onClick={() => { loadOrganizations(); load() }}>
+          <Button loading={loading || organizationLoading} icon={<ReloadOutlined />} onClick={() => { loadOrganizations(); load() }}>
             {t('common.refresh')}
           </Button>
           {canListGrants && selectedOrganization && (
@@ -1519,7 +1520,7 @@ export default function UsersPage() {
           }}
         >
           <div className="org-pane-header">
-            <Space size={6}>
+            <Space wrap size={6}>
               <ApartmentOutlined style={{ color: 'var(--ant-color-primary, var(--glass-accent))' }} />
               <Typography.Text strong>{t('organizations.title')}</Typography.Text>
               <Tag style={{ margin: 0, fontSize: 11 }}>{t('organizations.unitCount', { count: totalOrganizationCount })}</Tag>
@@ -1529,6 +1530,7 @@ export default function UsersPage() {
                 <Button
                   type="text"
                   size="small"
+                  aria-label={allExpanded ? t('organizations.collapseAll') : t('organizations.expandAll')}
                   icon={allExpanded ? <VerticalAlignMiddleOutlined /> : <ColumnHeightOutlined />}
                   onClick={() => {
                     if (allExpanded) {
@@ -1543,6 +1545,7 @@ export default function UsersPage() {
                 <Button
                   type="text"
                   size="small"
+                  aria-label={t('organizations.create')}
                   icon={<PlusOutlined />}
                   onClick={() => openCreateOrganization(selectedOrganizationID ?? undefined)}
                 />
@@ -1555,6 +1558,7 @@ export default function UsersPage() {
               size="small"
               allowClear
               prefix={<SearchOutlined style={{ color: 'var(--ant-color-text-quaternary)' }} />}
+              aria-label={t('organizations.searchPlaceholder')}
               placeholder={t('organizations.searchPlaceholder')}
               value={orgSearch}
               onChange={(e) => setOrgSearch(e.target.value)}
@@ -1788,9 +1792,9 @@ export default function UsersPage() {
               {viewMode === 'members' && (
                 <Input
                   prefix={<SearchOutlined style={{ color: 'var(--ant-color-text-quaternary)' }} />}
+                  aria-label={t('users.searchPlaceholder')}
                   placeholder={t('users.searchPlaceholder')}
                   allowClear
-                  style={{ width: 240 }}
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value)

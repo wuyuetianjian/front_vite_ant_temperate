@@ -51,6 +51,21 @@ try {
     console.error(page.url(), errors, requests.slice(-5), (await page.locator('body').innerText()).slice(-400))
     throw error
   })
+  await page.keyboard.press('Control+k')
+  const jump = page.locator('input[aria-controls="admin-command-list"]')
+  await jump.waitFor()
+  const commands = page.locator('#admin-command-list')
+  const count = await commands.getByRole('option').count()
+  assert.ok(count > 1)
+  for (let i = 1; i < count; i++) await jump.press('ArrowDown')
+  await page.waitForFunction(() => {
+    const list = document.querySelector('#admin-command-list')
+    const last = list.lastElementChild
+    return last.getAttribute('aria-selected') === 'true'
+      && last.getBoundingClientRect().bottom <= list.getBoundingClientRect().bottom + 1
+  })
+  await jump.press('Escape')
+  await jump.waitFor({ state: 'hidden' })
   await page.locator('.ant-pagination-next').click()
   await page.getByText('permission-21', { exact: true }).first().waitFor()
   const search = page.locator('.ant-input-affix-wrapper:has(.anticon-search) input').last()
@@ -79,7 +94,7 @@ try {
   await expand.click()
   await details.waitFor({ state: 'hidden' })
   assert.deepEqual(errors, [])
-  console.log('Passed pagination, server search, empty protobuf response, reset and mobile row details')
+  console.log('Passed keyboard navigation, pagination, server search, empty protobuf response, reset and mobile row details')
 } finally {
   await browser?.close()
 }

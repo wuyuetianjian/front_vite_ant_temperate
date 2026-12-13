@@ -8,6 +8,10 @@
 权限管理页支持搜索模块和一键重置筛选。展开行可查看完整描述、复制操作标识。
 窄屏下直接显示模块、操作类型和编辑删除入口，其他字段在展开区查看。
 
+管理端将主操作和列表筛选分区显示。按 Ctrl/⌘ + K 打开快速跳转，方向键选择，
+Enter 进入，Esc 关闭。管理首页支持键盘打开统计卡片，窄屏看板并排显示关键指标。
+AI 工作区、表单与导航控件提供焦点和按压反馈。详见 [全站交互说明](docs/site-interactions.md)。
+
 ## 中文 · 新增管理页面的约束
 
 - 先在 `docs/` 写需求和验收场景。复用 Ant Design、全局 `ConfigProvider`、现有国际化、权限路由和 `src/api/client.ts`。业务请求放在 API 层，页面负责字段和操作。复用已有表单、确认弹窗和错误处理，只有重复的业务行为才新增公共组件。
@@ -21,6 +25,14 @@
 Search the module picker or reset both filters together. Expand a row to read its
 description and copy the full operation. On narrow screens the table keeps the
 module, action and edit/delete controls visible, with other fields in row details.
+
+## English · Navigation and layout
+
+Admin pages separate primary actions from list filters. Open Quick Jump with Ctrl/⌘ + K,
+use the arrows to select, Enter to navigate and Escape to close. Dashboard metrics are
+keyboard accessible. The mobile BI layout pairs key metrics. Chat, forms and navigation
+include focus and press feedback. Run `node tests/routes.browser.mjs` after a production
+build to check the 21 routes at desktop and phone widths using mock data.
 
 ## English · Admin page contract
 

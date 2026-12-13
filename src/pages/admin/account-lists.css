@@ -1,0 +1,80 @@
+.account-list-page .account-filters {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.account-filters > :is(.ant-input-affix-wrapper, .ant-input-search) {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.account-filters > .ant-select {
+  flex: 1 1 10rem;
+  min-width: 0;
+  max-width: 18rem;
+}
+
+.account-filters > .audit-date-range {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.account-list-page .audit-filters {
+  margin-bottom: 16px;
+}
+
+.account-list-page .org-members-toolbar > .ant-input-affix-wrapper {
+  flex: 1 1 14rem;
+  min-width: 0;
+  max-width: 24rem;
+}
+
+.account-list-page .org-pane-header,
+.account-list-page .org-summary-top {
+  overflow-wrap: anywhere;
+}
+
+.account-list-page .sso-callback code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .account-list-page .account-filters:has(.ant-input-search) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .account-filters > :is(.ant-input-search, .audit-date-range) {
+    grid-column: 1 / -1;
+  }
+
+  .account-filters > .ant-input-affix-wrapper {
+    flex-basis: 0;
+  }
+
+  .account-list-page .org-members-toolbar > .ant-input-affix-wrapper {
+    max-width: none;
+  }
+
+  .account-list-page .org-pane-header {
+    flex-wrap: wrap;
+  }
+
+  .account-list-page .org-members-toolbar .ant-space-item {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+.account-list-page .session-user,
+.session-details .ant-descriptions-item-content {
+  overflow-wrap: anywhere;
+}
+
+.session-user .ant-space-item { min-width: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .session-details { animation: admin-reveal 220ms ease-out; }
+}

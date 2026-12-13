@@ -8,6 +8,7 @@ import {
   ApartmentOutlined, ReloadOutlined, SearchOutlined,
 } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
+import './account-lists.css'
 import { rolesApi } from '../../api/roles'
 import { apiError } from '../../api/client'
 import config from '../../config'
@@ -158,13 +159,14 @@ export default function RolesPage() {
       title: t('roles.permissions'), dataIndex: 'permissions', width: 110,
       render: (perms: Permission[], record) => (
         <Tooltip title={t('roles.clickToAssign')}>
-          <Tag
-            color={(perms?.length ?? 0) > 0 ? 'blue' : 'default'}
-            style={{ cursor: 'pointer' }}
+          <Button
+            type="link"
+            size="small"
+            aria-label={t('roles.clickToAssign')}
             onClick={() => openAssignPerms(record)}
           >
             {perms?.length ?? 0}
-          </Tag>
+          </Button>
         </Tooltip>
       ),
     },
@@ -183,17 +185,17 @@ export default function RolesPage() {
       render: (_, record) => (
         <Space size={4}>
           <Tooltip title={t('roles.editRole')}>
-            <Button type="text" size="small" icon={<EditOutlined />} onClick={() => {
+            <Button type="text" size="small" aria-label={t('roles.editRole')} icon={<EditOutlined />} onClick={() => {
               setEditing(record)
               editForm.setFieldsValue({ description: record.description })
               setEditOpen(true)
             }} />
           </Tooltip>
           <Tooltip title={t('roles.assignPermissions')}>
-            <Button type="text" size="small" icon={<SafetyOutlined />} onClick={() => openAssignPerms(record)} />
+            <Button type="text" size="small" aria-label={t('roles.assignPermissions')} icon={<SafetyOutlined />} onClick={() => openAssignPerms(record)} />
           </Tooltip>
           <Tooltip title={t('roles.setInheritances')}>
-            <Button type="text" size="small" icon={<ApartmentOutlined />} onClick={() => {
+            <Button type="text" size="small" aria-label={t('roles.setInheritances')} icon={<ApartmentOutlined />} onClick={() => {
               setEditing(record)
               inheritForm.setFieldsValue({ inherited_role_ids: record.inherited_roles?.map((r) => r.id) ?? [] })
               setInheritOpen(true)
@@ -205,7 +207,7 @@ export default function RolesPage() {
             disabled={record.system}
           >
             <Tooltip title={record.system ? t('roles.cannotDeleteSystem') : t('common.delete')}>
-              <Button type="text" size="small" danger icon={<DeleteOutlined />} disabled={record.system} />
+              <Button type="text" size="small" danger aria-label={t('common.delete')} icon={<DeleteOutlined />} disabled={record.system} />
             </Tooltip>
           </Popconfirm>
         </Space>
@@ -214,23 +216,23 @@ export default function RolesPage() {
   ]
 
   return (
-    <div className="admin-page">
+    <div className="admin-page account-list-page">
       <div className="admin-page-header">
         <Typography.Title level={4} className="admin-page-title">{t('roles.title')}</Typography.Title>
-        <Space wrap>
-          <Input
-            prefix={<SearchOutlined style={{ color: 'var(--ant-color-text-quaternary)' }} />}
-            placeholder={t('roles.searchPlaceholder')}
-            allowClear
-            style={{ width: 220 }}
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-          />
-          <Button icon={<ReloadOutlined />} onClick={refresh}>{t('common.refresh')}</Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => { createForm.resetFields(); setCreateOpen(true) }}>
-            {t('roles.createRole')}
-          </Button>
-        </Space>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => { createForm.resetFields(); setCreateOpen(true) }}>
+          {t('roles.createRole')}
+        </Button>
+      </div>
+      <div className="admin-toolbar account-filters" role="search" aria-label={t('roles.title')}>
+        <Input
+          prefix={<SearchOutlined style={{ color: 'var(--ant-color-text-quaternary)' }} />}
+          placeholder={t('roles.searchPlaceholder')}
+          allowClear
+          aria-label={t('roles.searchPlaceholder')}
+          value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+        />
+        <Button loading={loading || optionsLoading} icon={<ReloadOutlined />} onClick={refresh}>{t('common.refresh')}</Button>
       </div>
 
       <ListTable<Role>

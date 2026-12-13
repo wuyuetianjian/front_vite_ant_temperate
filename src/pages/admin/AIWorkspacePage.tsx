@@ -34,7 +34,7 @@ export default function AIWorkspacePage() {
   if (!state.info?.enabled) return <Alert type="info" showIcon title={t('aiConsole.workspaceDisabled')} />
 
   return (
-    <>
+    <div className="admin-page">
       <div className="admin-page-header">
         <Typography.Title level={4} className="admin-page-title">{t('aiConsole.workspace')}</Typography.Title>
         {page && <Button type="link" onClick={() => navigate(page.path)}>{t('aiConsole.returnTo', { page: t(page.label) })}</Button>}
@@ -43,6 +43,6 @@ export default function AIWorkspacePage() {
         <AgentThread key={token} token={token} maxBytes={state.info.message_max_bytes ?? 0} page={page}
           clearPage={() => setSearch(params => { params.delete('context'); return params }, { replace: true })} />
       </Card>
-    </>
+    </div>
   )
 }

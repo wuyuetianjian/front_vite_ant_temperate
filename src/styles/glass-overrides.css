@@ -12,6 +12,10 @@
   backdrop-filter: blur(8px);
   transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease !important;
 }
+.ant-btn:is(:disabled, .ant-btn-disabled) {
+  opacity: .5;
+  box-shadow: none !important;
+}
 .ant-btn-default:not(:disabled):hover {
   background: rgba(255, 255, 255, 0.20) !important;
   border-color: rgba(255, 255, 255, 0.55) !important;
@@ -49,7 +53,6 @@
     &:hover { transform: none; }
   }
 
-  &:is(:disabled, .ant-btn-disabled) { opacity: .5; }
 }
 .ant-btn-text:not(.ant-btn-dangerous) {
   color: var(--glass-text-primary) !important;
@@ -188,20 +191,17 @@
   background: rgba(255, 255, 255, 0.06) !important;
 }
 .ant-table-wrapper .ant-table-tbody > tr > td {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--glass-text-primary) 8%, transparent) !important;
   background: transparent !important;
   color: var(--glass-text-primary) !important;
 }
-.ant-table-wrapper .ant-table-tbody > tr:hover > td {
-  background: rgba(255, 255, 255, 0.08) !important;
-}
-&[data-theme="dark"] .ant-table-wrapper .ant-table-tbody > tr:hover > td {
-  background: rgba(255, 255, 255, 0.05) !important;
+.ant-table-wrapper .ant-table-tbody > tr:is(:hover, :focus-within, .ant-table-expanded-row) > td {
+  background: color-mix(in srgb, var(--glass-accent) 8%, transparent) !important;
 }
 .ant-table-wrapper .ant-table-tbody > tr.ant-table-row-selected > td {
   background: rgba(59, 130, 246, 0.10) !important;
 }
-.ant-table-wrapper .ant-table-cell:is(.ant-table-cell-fix-start, .ant-table-cell-fix-end, .ant-table-cell-fix-left, .ant-table-cell-fix-right) {
+.ant-table-wrapper .ant-table .ant-table-container .ant-table-cell:is(.ant-table-cell-fix-start, .ant-table-cell-fix-end, .ant-table-cell-fix-left, .ant-table-cell-fix-right) {
   background: var(--glass-bg-elevated) !important;
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
@@ -261,7 +261,7 @@
 /* ── THEME PRESET PICKER ── */
 .theme-preset-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 212px), 1fr));
   gap: 10px;
 }
 
@@ -574,4 +574,11 @@
 /* ── CHECKBOX ── */
 .ant-checkbox-wrapper {
   color: var(--glass-text-secondary) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-preset-card:hover,
+  .theme-color-options button:is(:hover, :focus-visible) {
+    transform: none;
+  }
 }

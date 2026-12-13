@@ -3,7 +3,7 @@ import {
   Alert, App as AntdApp, Button, Descriptions, Dropdown, Form, Input, InputNumber, Modal,
   Select, Space, Switch, Table, Tag, Typography, type TableProps,
 } from 'antd'
-import { EllipsisOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { EllipsisOutlined, FilterOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { isAxiosError } from 'axios'
 import {
@@ -13,6 +13,7 @@ import {
 import { apiError } from '../../api/client'
 import config from '../../config'
 import { useAuthStore } from '../../store/auth'
+import './aiConsole.css'
 
 type Dialog =
   | { kind: 'edit'; model?: Model }
@@ -155,29 +156,30 @@ export default function ModelsPage() {
   ]
 
   return (
-    <section aria-label={t('models.title')}>
+    <section className="ai-console-stack" aria-label={t('models.title')}>
       <div className="admin-page-header">
         <Typography.Title level={4} className="admin-page-title">{t('models.title')}</Typography.Title>
-        <Space wrap>
-          <Select<ModelKind>
-            allowClear value={kind} placeholder={t('models.allKinds')} aria-label={t('models.kindLabel')} style={{ minWidth: 150 }}
-            options={modelKinds.map((value) => ({ value, label: t(`models.kind.${value}`) }))}
-            onChange={(value) => { setKind(value); setCursors(['']) }}
-          />
-          <Button icon={<ReloadOutlined />} onClick={refresh}>{t('common.refresh')}</Button>
-          {can('CreateModel') && (
-            <Button type="primary" disabled={loadState.disabled} icon={<PlusOutlined />} onClick={() => setDialog({ kind: 'edit' })}>
-              {t('models.create')}
-            </Button>
-          )}
-        </Space>
+        {can('CreateModel') && (
+          <Button type="primary" disabled={loadState.disabled} icon={<PlusOutlined />} onClick={() => setDialog({ kind: 'edit' })}>
+            {t('models.create')}
+          </Button>
+        )}
+      </div>
+      <div className="admin-toolbar ai-model-filter">
+        <Select<ModelKind>
+          allowClear value={kind} placeholder={t('models.allKinds')} aria-label={t('models.kindLabel')}
+          prefix={<FilterOutlined />}
+          options={modelKinds.map((value) => ({ value, label: t(`models.kind.${value}`) }))}
+          onChange={(value) => { setKind(value); setCursors(['']) }}
+        />
+        <Button icon={<ReloadOutlined />} loading={loadState.busy} onClick={refresh}>{t('common.refresh')}</Button>
       </div>
       {loadState.error && <Alert title={loadState.error} type={loadState.disabled ? 'info' : 'error'} showIcon />}
       <Table
         rowKey="id" loading={loadState.busy} columns={columns} dataSource={page.rows}
-        pagination={false} scroll={{ x: 1020 }} style={{ marginTop: 12 }}
+        pagination={false} scroll={{ x: 1020 }}
       />
-      <Space style={{ marginTop: 16 }}>
+      <Space wrap className="ai-cursor-actions">
         <Button disabled={loadState.busy || cursors.length === 1} onClick={() => setCursors((items) => items.slice(0, -1))}>{t('models.previous')}</Button>
         <Button disabled={loadState.busy || !page.next} onClick={() => {
           const next = page.next

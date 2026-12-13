@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  App as AntdApp, Button, Input, Popconfirm, Select, Space, Tag, Tooltip, Typography, type TableProps,
+  App as AntdApp, Button, Descriptions, Grid, Input, Popconfirm, Select, Space, Tag, Tooltip, Typography, type TableProps,
 } from 'antd'
-import { StopOutlined, ReloadOutlined, PauseCircleOutlined, PlayCircleOutlined } from '@ant-design/icons'
+import { StopOutlined, ReloadOutlined, PauseCircleOutlined, PlayCircleOutlined, UndoOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
+import './account-lists.css'
 import { sessionsApi } from '../../api/sessions'
 import { apiError } from '../../api/client'
 import { useAuthStore } from '../../store/auth'
@@ -42,6 +43,7 @@ export default function SessionsPage() {
   const [autoRefresh, setAutoRefresh] = useState(true)
   const [lastUpdated, setLastUpdated] = useState('')
 
+  const compact = !Grid.useBreakpoint().lg
   const pageSize = config.defaultPageSize
 
   const fetchPage = useCallback(async ({ page_size, page_token, signal }: ListPageRequest) => {
@@ -87,14 +89,29 @@ export default function SessionsPage() {
     return <Tag>{t('sessions.statusExpired')}</Tag>
   }
 
+  const loginTime = (r: UserSession) => {
+    const dur = r.status === 'active' ? formatDuration(r.login_at) : ''
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.35 }}>
+        <span>{formatTime(r.login_at)}</span>
+        {dur && (
+          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+            {t('sessions.onlineDuration', { duration: dur })}
+          </Typography.Text>
+        )}
+      </div>
+    )
+  }
+
   const columns: TableProps<UserSession>['columns'] = [
-    { title: t('common.id'), dataIndex: 'id', width: 70 },
+    { title: t('common.id'), dataIndex: 'id', width: 70, responsive: ['lg'] },
     {
       title: t('sessions.user'),
       dataIndex: 'username',
-      ellipsis: true,
+      className: 'session-user',
+      ellipsis: !compact,
       render: (username: string) => (
-        <Space size={6}>
+        <Space wrap={compact} size={6}>
           <Typography.Text strong>{username}</Typography.Text>
           {currentUsername && username === currentUsername && (
             <Tag color="blue" style={{ margin: 0 }}>{t('sessions.currentUser')}</Tag>
@@ -104,52 +121,40 @@ export default function SessionsPage() {
     },
     {
       title: t('sessions.loginSource'),
-      dataIndex: 'login_source',
+      dataIndex: 'login_source', responsive: ['lg'],
       width: 170,
       ellipsis: true,
       render: (_, record) => record.login_source || record.loginSource || <Typography.Text type="secondary">—</Typography.Text>,
     },
     {
       title: t('sessions.ip'),
-      dataIndex: 'ip',
+      dataIndex: 'ip', responsive: ['lg'],
       ellipsis: true,
       render: (v) => v ? <Typography.Text code>{v}</Typography.Text> : <Typography.Text type="secondary">—</Typography.Text>,
     },
-    { title: t('sessions.browser'), dataIndex: 'browser', ellipsis: true },
-    { title: t('sessions.os'), dataIndex: 'os', ellipsis: true },
+    { title: t('sessions.browser'), dataIndex: 'browser', responsive: ['lg'], ellipsis: true },
+    { title: t('sessions.os'), dataIndex: 'os', responsive: ['lg'], ellipsis: true },
     {
       title: t('sessions.status'),
       dataIndex: 'status',
-      width: 100,
+      width: compact ? 78 : 100,
       render: (status: string) => renderStatus(status),
     },
     {
       title: t('sessions.loginAt'),
-      key: 'loginAt',
+      key: 'loginAt', responsive: ['lg'],
       width: 185,
-      render: (_, r) => {
-        const dur = r.status === 'active' ? formatDuration(r.login_at) : ''
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.35 }}>
-            <span>{formatTime(r.login_at)}</span>
-            {dur && (
-              <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                {t('sessions.onlineDuration', { duration: dur })}
-              </Typography.Text>
-            )}
-          </div>
-        )
-      },
+      render: (_, record) => loginTime(record),
     },
     {
       title: t('sessions.lastAccessAt'),
-      key: 'lastAccessAt',
+      key: 'lastAccessAt', responsive: ['lg'],
       width: 170,
       render: (_, r) => formatTime(r.last_access_at),
     },
     {
       title: t('common.actions'),
-      width: 110,
+      width: compact ? 88 : 110,
       render: (_, record) => record.status === 'active' ? (
         <Popconfirm
           title={t('sessions.kickConfirm')}
@@ -166,7 +171,7 @@ export default function SessionsPage() {
   ]
 
   return (
-    <div className="admin-page">
+    <div className="admin-page account-list-page">
       <div className="admin-page-header">
         <div className="admin-page-heading">
           <Typography.Title level={4} className="admin-page-title">{t('sessions.title')}</Typography.Title>
@@ -177,29 +182,9 @@ export default function SessionsPage() {
           )}
         </div>
         <Space wrap>
-          <Select<SessionStatusFilter>
-            value={statusFilter}
-            style={{ width: 130 }}
-            onChange={(next) => {
-              setStatusFilter(next)
-              setPage(1)
-            }}
-            options={[
-              { value: 'active', label: t('sessions.statusActive') },
-              { value: 'kicked', label: t('sessions.statusKicked') },
-              { value: '', label: t('sessions.statusAll') },
-            ]}
-          />
-          <Input.Search
-            allowClear
-            placeholder={t('sessions.filterUser')}
-            style={{ width: 200 }}
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            onSearch={handleSearch}
-          />
           <Tooltip title={autoRefresh ? t('sessions.autoRefreshOn') : t('sessions.autoRefreshOff')}>
             <Button
+              aria-pressed={autoRefresh}
               icon={autoRefresh ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
               type={autoRefresh ? 'default' : 'dashed'}
               onClick={() => setAutoRefresh((v) => !v)}
@@ -207,8 +192,39 @@ export default function SessionsPage() {
               {autoRefresh ? t('sessions.autoRefreshOn') : t('sessions.autoRefreshOff')}
             </Button>
           </Tooltip>
-          <Button icon={<ReloadOutlined />} onClick={reload}>{t('common.refresh')}</Button>
+          <Button loading={loading} icon={<ReloadOutlined />} onClick={reload}>{t('common.refresh')}</Button>
         </Space>
+      </div>
+
+      <div className="admin-toolbar account-filters" role="search" aria-label={t('sessions.title')}>
+        <Input.Search
+          allowClear
+          placeholder={t('sessions.filterUser')}
+          aria-label={t('sessions.filterUser')}
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          onSearch={handleSearch}
+        />
+        <Select<SessionStatusFilter>
+          value={statusFilter}
+          aria-label={t('sessions.status')}
+          onChange={(next) => {
+            setStatusFilter(next)
+            setPage(1)
+          }}
+          options={[
+            { value: 'active', label: t('sessions.statusActive') },
+            { value: 'kicked', label: t('sessions.statusKicked') },
+            { value: '', label: t('sessions.statusAll') },
+          ]}
+        />
+        <Button
+          icon={<UndoOutlined />}
+          disabled={!searchInput && !appliedUsername && statusFilter === 'active'}
+          onClick={() => { setStatusFilter('active'); handleSearch('') }}
+        >
+          {t('common.reset')}
+        </Button>
       </div>
 
       <ListTable<UserSession>
@@ -218,8 +234,22 @@ export default function SessionsPage() {
         loading={loading}
         page={page} pageSize={pageSize} total={total} onPageChange={setPage}
         totalLabel={(n) => t('common.total', { count: n })}
-        style={{ borderRadius: 12, overflow: 'hidden' }}
-        scroll={{ x: 960 }}
+        tableLayout="fixed"
+        scroll={compact ? undefined : { x: 1280 }}
+        expandable={compact ? {
+          columnWidth: 38,
+          expandedRowRender: (record) => (
+            <Descriptions className="session-details" size="small" column={1}>
+              <Descriptions.Item label={t('common.id')}>{record.id}</Descriptions.Item>
+              <Descriptions.Item label={t('sessions.loginSource')}>{record.login_source || record.loginSource || '—'}</Descriptions.Item>
+              <Descriptions.Item label={t('sessions.ip')}>{record.ip || '—'}</Descriptions.Item>
+              <Descriptions.Item label={t('sessions.browser')}>{record.browser || '—'}</Descriptions.Item>
+              <Descriptions.Item label={t('sessions.os')}>{record.os || '—'}</Descriptions.Item>
+              <Descriptions.Item label={t('sessions.loginAt')}>{loginTime(record)}</Descriptions.Item>
+              <Descriptions.Item label={t('sessions.lastAccessAt')}>{formatTime(record.last_access_at)}</Descriptions.Item>
+            </Descriptions>
+          ),
+        } : undefined}
       />
     </div>
   )

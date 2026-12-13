@@ -1,5 +1,6 @@
 .ai-console-stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
 }
@@ -13,6 +14,7 @@
 
 .ai-scope-form > .ant-form-item {
   flex: 1 1 180px;
+  min-width: 0;
   margin-bottom: 0;
 }
 
@@ -38,7 +40,76 @@
   width: 100%;
 }
 
-.ai-audit-filter {
-  width: min(100%, 18rem);
+.ai-console-stack .ai-audit-filter {
+  justify-content: flex-start;
   margin-bottom: 12px;
+}
+
+.ai-console-stack :is(.ant-card, .ant-tabs, .ant-space-item, .ant-col) {
+  min-width: 0;
+}
+
+.ai-console-stack .ant-card-head-wrapper {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 10px;
+}
+
+.ai-console-stack .ant-card-head-title {
+  flex: 1 1 auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ai-console-stack :is(.ant-card-extra, .ant-space-item, .ant-btn, .ant-tag) {
+  max-width: 100%;
+}
+
+.ai-source-picker {
+  width: 100%;
+}
+
+.ai-source-picker > .ant-space-item:first-child {
+  flex: 1 1 18rem;
+}
+
+.ai-console-stack :is(.ai-model-filter, .ai-audit-filter) > .ant-select {
+  flex: 1 1 9rem;
+  min-width: 0;
+  max-width: 22rem;
+}
+
+.ai-console-stack .ai-cursor-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ai-console-stack .ant-card-body > .ant-table-wrapper + .ai-cursor-actions {
+  margin-block-start: 12px;
+}
+
+.ai-verification {
+  width: 100%;
+  border-block-start: 1px solid var(--glass-border);
+  padding-block-start: 16px;
+}
+
+@media (max-width: 640px) {
+  .ai-console-stack :is(.ant-form-item-label > label, .ant-btn:not(.ant-btn-icon-only)) {
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ai-console-stack .ant-btn:not(.ant-btn-icon-only) {
+    min-height: 36px;
+  }
+
+  .ai-console-stack .ant-card-body {
+    padding: 14px;
+  }
+
+  .ai-console-stack .ant-card-head {
+    padding-inline: 14px;
+  }
 }

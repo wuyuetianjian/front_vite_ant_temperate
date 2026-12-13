@@ -263,9 +263,9 @@ export default function AISettingsPage() {
   }
 
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <div className="ai-console-stack">
       <div className="admin-page-header">
-        <Typography.Title level={2} className="admin-page-title">{t('aiSettings.title')}</Typography.Title>
+        <Typography.Title level={4} className="admin-page-title">{t('aiSettings.title')}</Typography.Title>
         <Button icon={<ReloadOutlined />} loading={loading} disabled={saving} onClick={() => {
           setLoading(true)
           setVerified(false)
@@ -362,7 +362,7 @@ export default function AISettingsPage() {
                   </>
                 ),
               }))} />
-              {canEdit && <Space wrap>
+              {canEdit && <Space wrap className="ai-verification">
                 <Button disabled={saving} onClick={() => {
                   void form.validateFields().then(() => save(true), showInvalidTab)
                 }}>{t('aiSettings.verification.run')}</Button>
@@ -381,7 +381,7 @@ export default function AISettingsPage() {
           {canReadIndexes && settings.settings.retrieval?.enabled === true && <KnowledgeIndexes />}
         </>
       )}
-    </Space>
+    </div>
   )
 }
 
@@ -438,7 +438,7 @@ export function SourcePolicyEditor() {
     <Card title={t('aiSettings.sourcePolicy')}>
       <Space direction="vertical" style={{ width: '100%' }}>
         <Typography.Text type="secondary">{t('aiSettings.sourceHelp')}</Typography.Text>
-        <Space wrap>
+        <Space wrap className="ai-source-picker">
           <SourcePicker value={requestID} disabled={busy} onChange={value => { setRequestID(value); setSource(undefined) }} />
           <Button disabled={!requestID.trim() || busy} onClick={load}>{t('aiSettings.loadSource')}</Button>
           {canEdit && <Button disabled={!requestID.trim() || busy} onClick={create}>{t('aiSettings.newSource')}</Button>}

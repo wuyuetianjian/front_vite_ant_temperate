@@ -139,7 +139,7 @@ export default function DashboardPage() {
   const colSpan = statCards.length >= 4 ? 6 : statCards.length === 3 ? 8 : 12
 
   return (
-    <div className="admin-page">
+    <div className="admin-page admin-dashboard">
       <div className="admin-page-header">
         <div className="admin-page-heading">
           <Typography.Title level={4} className="admin-page-title">
@@ -164,11 +164,17 @@ export default function DashboardPage() {
       {statCards.length > 0 && (
         <Row gutter={[16, 16]}>
           {statCards.map((card) => (
-            <Col key={card.key} xs={24} sm={12} lg={colSpan}>
+            <Col key={card.key} xs={statCards.length === 1 ? 24 : 12} lg={colSpan}>
               <Card
                 loading={loading}
                 variant="borderless"
                 className="admin-stat-card"
+                role="link"
+                tabIndex={0}
+                aria-label={card.title}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') navigate(card.path)
+                }}
                 onClick={() => navigate(card.path)}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -186,22 +192,21 @@ export default function DashboardPage() {
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
             {quickActions.length > 0 && (
               <Card variant="borderless" title={t('dashboard.quickActions')} style={{ borderRadius: 12 }}>
-                <Row gutter={[12, 12]}>
+                <div className="admin-shortcuts">
                   {quickActions.map((item) => (
-                    <Col key={item.key} xs={12} sm={8} md={6}>
-                      <button
-                        type="button"
-                        className="admin-quick-action"
-                        onClick={() => navigate(item.path)}
-                      >
-                        <span className="admin-quick-action-icon">{item.icon}</span>
-                        <Typography.Text strong ellipsis style={{ fontSize: 13 }}>
-                          {item.label}
-                        </Typography.Text>
-                      </button>
-                    </Col>
+                    <button
+                      key={item.key}
+                      type="button"
+                      className="admin-quick-action"
+                      onClick={() => navigate(item.path)}
+                    >
+                      <span className="admin-quick-action-icon">{item.icon}</span>
+                      <Typography.Text strong style={{ fontSize: 13 }}>
+                        {item.label}
+                      </Typography.Text>
+                    </button>
                   ))}
-                </Row>
+                </div>
               </Card>
             )}
 
@@ -224,6 +229,7 @@ export default function DashboardPage() {
                     {recentLogs.map((entry) => (
                       <div
                         key={entry.id}
+                        className="admin-activity"
                         style={{
                           display: 'flex',
                           alignItems: 'center',

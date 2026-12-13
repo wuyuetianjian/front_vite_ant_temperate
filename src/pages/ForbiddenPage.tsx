@@ -2,6 +2,7 @@ import { Button, Result } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/auth'
+import '../App.css'
 
 export default function ForbiddenPage() {
   const { t } = useTranslation()

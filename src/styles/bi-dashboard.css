@@ -217,6 +217,7 @@
   border-color: var(--bi-border-strong);
 }
 
+.bi-user-trigger:focus-visible,
 .bi-icon-btn:focus-visible,
 .bi-range-btn:focus-visible,
 .bi-login-btn:focus-visible,
@@ -953,7 +954,7 @@
   }
 
   .bi-body {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: 10px 12px 18px;
     gap: 10px;
   }
@@ -965,7 +966,7 @@
   .bi-area-modules,
   .bi-area-feed,
   .bi-area-health {
-    grid-column: 1;
+    grid-column: 1 / -1;
     min-height: 220px;
   }
 
@@ -1040,4 +1041,27 @@
       &:hover { transform: translateY(-2px); }
     }
   }
+}
+
+
+.bi-cockpit button { touch-action: manipulation; }
+
+@media (max-width: 767px) {
+  .bi-kpi-card { padding: 12px; }
+  .bi-kpi-value { font-size: clamp(20px, 6vw, 26px); }
+  .bi-kpi-meta { gap: 4px; }
+  .bi-kpi-meta > span { white-space: normal; }
+  .bi-card-head, .bi-card-extra { flex-wrap: wrap; }
+  .bi-card-extra { max-width: 100%; }
+  .bi-range-btn, .bi-filter-pill, .bi-icon-btn { min-height: 32px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bi-cockpit button:not(:disabled):active { scale: .98; }
+  .bi-feed-meta { animation: bi-detail 160ms ease-out; }
+}
+
+@keyframes bi-detail {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
 }

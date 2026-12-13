@@ -7,6 +7,7 @@ import {
   PlusOutlined, ReloadOutlined, DeleteOutlined, CopyOutlined, ApiOutlined, SearchOutlined,
 } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
+import './account-lists.css'
 import { serviceAccountsApi } from '../../api/serviceAccounts'
 import { listAllRoles } from '../../api/options'
 import { apiError } from '../../api/client'
@@ -395,7 +396,7 @@ export default function ServiceAccountsPage() {
               okText={t('common.confirm')}
               cancelText={t('common.cancel')}
             >
-              <Button size="small" icon={<ReloadOutlined />} />
+              <Button size="small" aria-label={t('serviceAccounts.regenerate')} icon={<ReloadOutlined />} />
             </Popconfirm>
           </Tooltip>
           <Popconfirm
@@ -405,7 +406,7 @@ export default function ServiceAccountsPage() {
             cancelText={t('common.cancel')}
           >
             <Tooltip title={t('common.delete')}>
-              <Button size="small" danger icon={<DeleteOutlined />} />
+              <Button size="small" danger aria-label={t('common.delete')} icon={<DeleteOutlined />} />
             </Tooltip>
           </Popconfirm>
         </Space>
@@ -414,26 +415,26 @@ export default function ServiceAccountsPage() {
   ]
 
   return (
-    <div className="admin-page">
+    <div className="admin-page account-list-page">
       <div className="admin-page-header">
         <div className="admin-page-heading">
           <Typography.Title level={4} className="admin-page-title">{t('serviceAccounts.title')}</Typography.Title>
           <Typography.Text type="secondary">{t('serviceAccounts.subtitle')}</Typography.Text>
         </div>
-        <Space wrap>
-          <Input
-            prefix={<SearchOutlined style={{ color: 'var(--ant-color-text-quaternary)' }} />}
-            placeholder={t('serviceAccounts.searchPlaceholder')}
-            allowClear
-            style={{ width: 220 }}
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-          />
-          <Button icon={<ReloadOutlined />} onClick={reload}>{t('common.refresh')}</Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => { createForm.resetFields(); setCreateOpen(true) }}>
-            {t('serviceAccounts.create')}
-          </Button>
-        </Space>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => { createForm.resetFields(); setCreateOpen(true) }}>
+          {t('serviceAccounts.create')}
+        </Button>
+      </div>
+      <div className="admin-toolbar account-filters" role="search" aria-label={t('serviceAccounts.title')}>
+        <Input
+          prefix={<SearchOutlined style={{ color: 'var(--ant-color-text-quaternary)' }} />}
+          placeholder={t('serviceAccounts.searchPlaceholder')}
+          allowClear
+          aria-label={t('serviceAccounts.searchPlaceholder')}
+          value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+        />
+        <Button loading={loading} icon={<ReloadOutlined />} onClick={reload}>{t('common.refresh')}</Button>
       </div>
 
       <ListTable<ServiceAccount>

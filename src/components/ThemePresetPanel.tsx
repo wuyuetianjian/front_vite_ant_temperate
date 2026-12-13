@@ -92,7 +92,7 @@ export default function ThemePresetPanel() {
   return (
     <Card variant="borderless" className="theme-preset-panel" style={{ borderRadius: 12, gridColumn: '1 / -1' }}>
       {contextHolder}
-      <Space align="center" style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }}>
+      <Space wrap align="center" style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }}>
         <div>
           <Typography.Title level={5} style={{ margin: 0 }}>{t('theme.appearance')}</Typography.Title>
           <Typography.Text type="secondary">{t('theme.appearanceHint')}</Typography.Text>
@@ -107,6 +107,7 @@ export default function ThemePresetPanel() {
           return (
             <button
               key={item.key}
+              aria-pressed={active}
               type="button"
               className={`theme-preset-card${active ? ' is-active' : ''}`}
               onClick={() => savePreset(item.key)}
