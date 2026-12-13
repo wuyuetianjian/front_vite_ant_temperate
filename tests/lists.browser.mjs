@@ -17,7 +17,8 @@ try {
     localStorage.setItem('auth', JSON.stringify({ state: { token: 'fixture', user }, version: 0 }))
   }, user)
   const rows = Array.from({ length: 104 }, (_, i) => ({
-    id: String(i + 1), module: 'demo', action: 'read', description: 'permission-' + (i + 1),
+    id: String(i + 1), module: 'demo', action: 'read', system: i === 0,
+    operation: '/example.PermissionService/ReadPermissionDetails', description: 'permission-' + (i + 1),
   }))
   const base = 'http://127.0.0.1/'
   const requests = []
@@ -60,10 +61,25 @@ try {
   assert.ok(requests.every((r) => r.size > 0 && r.size <= 100))
   await search.fill('missing')
   await page.locator('.ant-table-placeholder').first().waitFor()
-  await search.clear()
+  await page.locator('.permissions-reset').click()
+  assert.equal(await search.inputValue(), '')
   await page.getByText('permission-1', { exact: true }).first().waitFor()
+  assert.equal(await page.locator('.permissions-reset').isDisabled(), true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const firstRow = page.locator('.ant-table-row').first()
+  await firstRow.getByText('permission-1', { exact: true }).waitFor({ state: 'hidden' })
+  assert.equal(await firstRow.locator('button:has(.anticon-delete)').isDisabled(), true)
+  const expand = firstRow.locator('.ant-table-row-expand-icon')
+  await expand.press('Enter')
+  const details = page.locator('.permission-details').first()
+  await details.getByText(rows[0].operation, { exact: true }).first().waitFor()
+  await details.getByText('permission-1', { exact: true }).waitFor()
+  assert.ok(await page.locator('.ant-table-container').evaluate(el => el.scrollWidth <= el.clientWidth))
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await expand.click()
+  await details.waitFor({ state: 'hidden' })
   assert.deepEqual(errors, [])
-  console.log('Passed pagination, server search, empty protobuf response and reset')
+  console.log('Passed pagination, server search, empty protobuf response, reset and mobile row details')
 } finally {
   await browser?.close()
 }

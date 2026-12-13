@@ -3,7 +3,7 @@ import {
   App as AntdApp, Button, Form, Input, Modal, Popconfirm, Radio, Select, Space,
   Tag, Tooltip, Typography, type TableProps,
 } from 'antd'
-import { PlusOutlined, EditOutlined, DeleteOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
+import { DeleteOutlined, EditOutlined, FilterOutlined, PlusOutlined, ReloadOutlined, SearchOutlined, UndoOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { permissionsApi } from '../../api/permissions'
 import { apiError } from '../../api/client'
@@ -12,6 +12,7 @@ import { listAllPermissions } from '../../api/options'
 import { useListPagination, type ListPageRequest } from '../../hooks/useListPagination'
 import ListTable from '../../components/ListTable'
 import type { Permission } from '../../types'
+import './permissions.css'
 
 export default function PermissionsPage() {
   const { t } = useTranslation()
@@ -80,30 +81,37 @@ export default function PermissionsPage() {
     } catch (err) { message.error(apiError(err)) }
   }
 
+  const hasFilters = Boolean(search || moduleFilter)
+  const resetFilters = () => {
+    setSearch('')
+    setModuleFilter(undefined)
+    setPage(1)
+  }
+
   const columns: TableProps<Permission>['columns'] = [
-    { title: t('common.id'), dataIndex: 'id', width: 70 },
+    { title: t('common.id'), dataIndex: 'id', width: 64, responsive: ['md'] },
     {
-      title: t('permissions.module'), dataIndex: 'module', width: 120,
-      render: (v) => <Tag color="blue">{v}</Tag>,
+      title: t('permissions.module'), dataIndex: 'module', className: 'permission-module',
+      render: (v) => <strong>{v}</strong>,
     },
     {
-      title: t('permissions.action'), dataIndex: 'action', width: 120,
+      title: t('permissions.action'), dataIndex: 'action', width: 82,
       render: (v) => <Tag color={v === 'write' ? 'orange' : v === 'grant' ? 'purple' : 'cyan'}>{v}</Tag>,
     },
-    { title: t('permissions.operation'), dataIndex: 'operation', ellipsis: true,
+    { title: t('permissions.operation'), dataIndex: 'operation', ellipsis: true, responsive: ['md'],
       render: (v) => v ? <Typography.Text code>{v}</Typography.Text> : <Typography.Text type="secondary">—</Typography.Text> },
-    { title: t('common.description'), dataIndex: 'description', ellipsis: true,
+    { title: t('common.description'), dataIndex: 'description', ellipsis: true, responsive: ['md'],
       render: (v) => v || <Typography.Text type="secondary">—</Typography.Text> },
     {
-      title: t('common.system'), dataIndex: 'system', width: 80,
+      title: t('common.system'), dataIndex: 'system', width: 72, responsive: ['md'],
       render: (v) => v ? <Tag color="blue">{t('common.yes')}</Tag> : <Typography.Text type="secondary">—</Typography.Text>,
     },
     {
-      title: t('common.actions'), width: 100,
+      title: t('common.actions'), width: 96, align: 'center',
       render: (_, record) => (
         <Space size={4}>
           <Tooltip title={t('permissions.editPermission')}>
-            <Button type="text" size="small" icon={<EditOutlined />} onClick={() => {
+            <Button type="text" aria-label={t('permissions.editPermission')} icon={<EditOutlined />} onClick={() => {
               setEditing(record)
               editForm.setFieldsValue({ operation: record.operation, description: record.description })
               setEditOpen(true)
@@ -115,7 +123,7 @@ export default function PermissionsPage() {
             disabled={record.system}
           >
             <Tooltip title={record.system ? t('permissions.cannotDeleteSystem') : t('common.delete')}>
-              <Button type="text" size="small" danger icon={<DeleteOutlined />} disabled={record.system} />
+              <Button type="text" aria-label={t('common.delete')} danger icon={<DeleteOutlined />} disabled={record.system} />
             </Tooltip>
           </Popconfirm>
         </Space>
@@ -124,31 +132,45 @@ export default function PermissionsPage() {
   ]
 
   return (
-    <div className="admin-page">
+    <div className="admin-page permissions-page">
       <div className="admin-page-header">
-        <Typography.Title level={4} className="admin-page-title">{t('permissions.title')}</Typography.Title>
-        <Space wrap>
-          <Select
-            allowClear
-            placeholder={t('permissions.filterModule')}
-            style={{ width: 150 }}
-            value={moduleFilter}
-            onChange={(value) => { setModuleFilter(value); setPage(1) }}
-            options={moduleOptions}
-          />
-          <Input
-            prefix={<SearchOutlined style={{ color: 'var(--ant-color-text-quaternary)' }} />}
-            placeholder={t('permissions.searchPlaceholder')}
-            allowClear
-            style={{ width: 220 }}
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-          />
-          <Button icon={<ReloadOutlined />} onClick={reload}>{t('common.refresh')}</Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => { createForm.resetFields(); setCreateOpen(true) }}>
-            {t('permissions.createPermission')}
-          </Button>
-        </Space>
+        <div className="permissions-heading">
+          <Typography.Title level={4} className="admin-page-title">{t('permissions.title')}</Typography.Title>
+          <span className="permissions-count" aria-live="polite" aria-busy={loading}>
+            {t('common.total', { count: total })}
+          </span>
+        </div>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => { createForm.resetFields(); setCreateOpen(true) }}>
+          {t('permissions.createPermission')}
+        </Button>
+      </div>
+
+      <div className="permissions-filters" role="search" aria-label={t('permissions.title')}>
+        <Input
+          className="permissions-search"
+          prefix={<SearchOutlined />}
+          aria-label={t('permissions.searchPlaceholder')}
+          placeholder={t('permissions.searchPlaceholder')}
+          allowClear
+          value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+        />
+        <Select
+          allowClear
+          showSearch
+          prefix={<FilterOutlined />}
+          aria-label={t('permissions.filterModule')}
+          placeholder={t('permissions.filterModule')}
+          value={moduleFilter}
+          onChange={(value) => { setModuleFilter(value); setPage(1) }}
+          options={moduleOptions}
+        />
+        <Button className="permissions-reset" icon={<UndoOutlined />} disabled={!hasFilters} onClick={resetFilters}>
+          {t('common.reset')}
+        </Button>
+        <Tooltip title={t('common.refresh')}>
+          <Button aria-label={t('common.refresh')} icon={<ReloadOutlined spin={loading} />} onClick={reload} />
+        </Tooltip>
       </div>
 
       <ListTable<Permission>
@@ -156,10 +178,23 @@ export default function PermissionsPage() {
         columns={columns}
         dataSource={permissions}
         loading={loading}
-        scroll={{ x: 760 }}
+        tableLayout="fixed"
+        expandable={{
+          columnWidth: 40,
+          expandedRowRender: (record) => (
+            <dl className="permission-details">
+              <dt>{t('common.id')}</dt><dd>{record.id}</dd>
+              <dt>{t('common.system')}</dt><dd>{t(record.system ? 'common.yes' : 'common.no')}</dd>
+              <dt>{t('permissions.operation')}</dt>
+              <dd>{record.operation
+                ? <Typography.Text code copyable={{ text: record.operation }}>{record.operation}</Typography.Text>
+                : '—'}</dd>
+              <dt>{t('common.description')}</dt><dd>{record.description || '—'}</dd>
+            </dl>
+          ),
+        }}
         page={page} pageSize={pageSize} total={total} onPageChange={setPage}
         totalLabel={(n) => t('common.total', { count: n })}
-        style={{ borderRadius: 12, overflow: 'hidden' }}
       />
 
       {/* Create */}

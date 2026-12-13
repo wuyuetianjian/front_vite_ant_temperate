@@ -5,6 +5,9 @@
 默认 glass 预设在登录页、管理工作区和 BI 看板使用弥散流光背景与半透明面板。
 自选壁纸会替换流光，系统开启“减少动态效果”后背景保持静止。其他预设独立生效。
 
+权限管理页支持搜索模块和一键重置筛选。展开行可查看完整描述、复制操作标识。
+窄屏下直接显示模块、操作类型和编辑删除入口，其他字段在展开区查看。
+
 ## 中文 · 新增管理页面的约束
 
 - 先在 `docs/` 写需求和验收场景。复用 Ant Design、全局 `ConfigProvider`、现有国际化、权限路由和 `src/api/client.ts`。业务请求放在 API 层，页面负责字段和操作。复用已有表单、确认弹窗和错误处理，只有重复的业务行为才新增公共组件。
@@ -12,6 +15,12 @@
 - 筛选变更时回到第一页，服务端按过滤后的总数分页。角色和服务账号传 `search`，权限传 `search` 和 `module`，审计传 `category=login|admin`。空数组和总数可能被 protobuf 省略。刷新要忽略过期响应，删除末页最后一项要回退。游标分页按各自协议处理，少量本地数据可关闭分页。
 - 角色和权限选项复用 `src/api/options.ts`。批量请求每次最多 100 条，完整加载后才允许全选或覆盖授权。失败时显式提示。新增高基数选择器优先远程搜索。不要把 64 位 ID 强制转成可能丢精度的数字。前端权限仅控制展示，服务端必须独立校验范围。
 - 配置由部署注入，不把密钥打入浏览器。新增页面至少验证空数据、多页、加载失败、筛选重置和未授权状态。提交前运行 `npm run check` 和 `npm run test:browser`。发布顺序为后端、前端，回滚顺序相反。
+
+## English · Permissions
+
+Search the module picker or reset both filters together. Expand a row to read its
+description and copy the full operation. On narrow screens the table keeps the
+module, action and edit/delete controls visible, with other fields in row details.
 
 ## English · Admin page contract
 
